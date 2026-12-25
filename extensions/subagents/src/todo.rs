@@ -2,13 +2,14 @@
 
 use std::env;
 
-use pi_ext_sdk::{Result, ToolCtx, bail};
+use pi_ext_sdk::{Host, Result, bail};
 use pi_ext_todo_tree::Assignment;
 
 use crate::agent::AgentDef;
 
 pub(crate) async fn assignments(
-    ctx: &ToolCtx,
+    host: &Host,
+    session: &str,
     ids: &[Option<u64>],
 ) -> Result<Vec<Option<Assignment>>> {
     let scope = [
@@ -23,15 +24,13 @@ pub(crate) async fn assignments(
     } else if ids.iter().all(Option::is_none) {
         return Ok(vec![None; ids.len()]);
     }
-    let active = ctx.host().active_tools().await?;
-    let session = ctx.snapshot().session_id.as_deref().unwrap_or_default();
-    let scopes = pi_ext_todo_tree::delegate(&ctx.host().agent_dir(), session, &active, ids)?;
+    let active = host.active_tools().await?;
+    let scopes = pi_ext_todo_tree::delegate(&host.agent_dir(), session, &active, ids)?;
     if scopes
         .iter()
         .flatten()
         .any(|assignment| assignment.tool == "todo")
-        && !ctx
-            .host()
+        && !host
             .all_commands()
             .await?
             .iter()

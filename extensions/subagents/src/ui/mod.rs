@@ -10,13 +10,18 @@ use crate::runs::Run;
 
 mod act;
 pub mod draft;
+pub mod fleet;
 mod flows;
 mod form;
 pub mod line;
+pub mod notice;
+pub mod observer;
 pub mod ops;
 pub mod paint;
 pub mod picker;
+pub mod settings;
 pub mod state;
+pub mod status;
 pub mod view;
 
 pub use flows::{After, Modal};

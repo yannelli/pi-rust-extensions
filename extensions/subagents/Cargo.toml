@@ -8,6 +8,9 @@ rust-version = "1.89"
 publish.workspace = true
 
 [dependencies]
+pi-ext-clock = { path = "../../crates/pi-ext-clock" }
+pi-ext-markdown = { path = "../../crates/pi-ext-markdown" }
+pi-ext-script = { path = "../../crates/pi-ext-script" }
 pi-ext-sdk = { path = "../../crates/pi-ext-sdk" }
 pi-ext-todo-tree = { path = "../todo-tree" }
 serde.workspace = true

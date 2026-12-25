@@ -61,6 +61,7 @@ pub fn state(f: &Fixture) -> State {
             project: Some(f.project.clone()),
             shared_global: f._root.path().join("agent/agents"),
             shared_project: Some(f._root.path().join("work/.pi/agents")),
+            packages: Vec::new(),
         },
         models: [
             "anthropic/claude-sonnet-4-6",
@@ -137,7 +138,7 @@ fn list_shows_badges_overrides_model_and_exposure() {
     );
     assert!(row("fmt-rev").contains("plugin fmt"), "{text}");
     assert!(
-        text.contains("+ New agent") && text.contains("[Agents (5)]"),
+        text.contains("+ New agent") && text.contains("[Agents (6)]"),
         "{text}"
     );
     assert!(text.contains("Layers       built-in → project"), "{text}");
@@ -417,5 +418,5 @@ fn search_filters_the_list() {
         "name matches first, then descriptions"
     );
     keys(&mut s, &[Key::Escape]);
-    assert_eq!(s.visible().len(), 5);
+    assert_eq!(s.visible().len(), 6);
 }

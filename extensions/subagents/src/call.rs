@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::ChildSpec;
+use crate::gates::Verify;
 use crate::registry::write_atomic;
-use crate::runs::{Run, Status};
+use crate::runs::{Run, RunMeta, Status};
 use crate::stream::Progress;
 
 pub const VERSION: u32 = 1;
@@ -46,6 +47,14 @@ pub struct Call {
     pub created_ms: u64,
     pub max_parallel: usize,
     pub runs: Vec<CallRun>,
+    /// The session's background slots; without it the runner runs `max_parallel` at a time.
+    #[serde(default)]
+    pub slots: Option<PathBuf>,
+    #[serde(default)]
+    pub max_background: usize,
+    /// `<agentDir>/ext/subagents/mailbox`, for the wrap-up warnings.
+    #[serde(default)]
+    pub mailbox: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +65,19 @@ pub struct CallRun {
     pub task: String,
     pub session_file: PathBuf,
     pub spec: ChildSpec,
+    #[serde(default)]
+    pub meta: Option<RunMeta>,
+    #[serde(default)]
+    pub verify: Option<Verify>,
+    #[serde(default)]
+    pub soft_turns: Option<u32>,
+    #[serde(default)]
+    pub grace_turns: u32,
+    /// The project whose `.pi/ext/subagents/transcripts` gets a copy of the session.
+    #[serde(default)]
+    pub transcripts: Option<PathBuf>,
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// `run.json` and `result.json`.
@@ -73,7 +95,13 @@ pub struct Report {
 pub struct RunReport {
     pub id: String,
     pub status: Status,
+    #[serde(default)]
+    pub running_ms: Option<u64>,
     pub finished_ms: Option<u64>,
+    #[serde(default)]
+    pub notes: Vec<String>,
+    #[serde(default)]
+    pub worktree: Option<crate::runs::Worktree>,
     pub exit_code: Option<i32>,
     pub model: Option<String>,
     #[serde(default)]
@@ -99,15 +127,31 @@ impl Call {
 
 impl CallRun {
     pub fn run(&self, created_ms: u64, report: Option<&RunReport>) -> Run {
+        let base = match &self.meta {
+            Some(meta) => Run::from_meta(meta, true),
+            None => Run::new(&self.id, &self.agent, &self.task, true),
+        };
         let mut run = Run {
             started: instant_at(created_ms),
             session_file: self.session_file.clone(),
             detached: true,
-            ..Run::new(&self.id, &self.agent, &self.task, true)
+            soft_turns: self.soft_turns,
+            grace_turns: self.grace_turns,
+            notes: self.notes.clone(),
+            ..base
         };
+        if report.is_none() && self.meta.is_some() {
+            run.status = Status::Queued;
+            run.running_since = None;
+        }
         if let Some(report) = report {
             run.status = report.status;
+            run.running_since = report.running_ms.map(instant_at);
             run.finished = report.finished_ms.map(instant_at);
+            run.notes.clone_from(&report.notes);
+            if let Some(tree) = &report.worktree {
+                run.worktree = Some(tree.clone());
+            }
             run.exit_code = report.exit_code;
             run.model = report.model.clone();
             run.stderr = report.stderr.clone();
@@ -122,7 +166,10 @@ impl RunReport {
         RunReport {
             id: run.id.clone(),
             status: run.status,
+            running_ms: run.running_since.map(ms_at),
             finished_ms: run.finished.map(ms_at),
+            notes: run.notes.clone(),
+            worktree: run.worktree.clone(),
             exit_code: run.exit_code,
             model: run.model.clone(),
             stderr: run.stderr.clone(),

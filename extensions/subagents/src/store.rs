@@ -67,7 +67,7 @@ pub fn prune(root: &Path, max_age: Duration) {
 
 /// `running` until every run ends, then `complete`, `stopped` (any cancelled), or `failed`.
 pub fn call_state(runs: &[Run]) -> &'static str {
-    if runs.iter().any(|r| r.status == Status::Running) {
+    if runs.iter().any(|r| r.status.is_active()) {
         "running"
     } else if runs.iter().all(|r| r.status == Status::Completed) {
         "complete"
@@ -81,6 +81,7 @@ pub fn call_state(runs: &[Run]) -> &'static str {
 pub fn step_status(status: Status) -> &'static str {
     match status {
         Status::Running => "running",
+        Status::Queued => "queued",
         Status::Completed => "completed",
         Status::Failed => "failed",
         Status::Cancelled => "stopped",
@@ -116,7 +117,7 @@ mod tests {
         for status in statuses {
             let id = runs.next_id();
             runs.insert(Run::new(&id, "explore", "t", true));
-            if *status != Status::Running {
+            if !status.is_active() {
                 runs.finish(&id, *status, 10);
             }
         }

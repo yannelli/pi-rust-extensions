@@ -30,6 +30,13 @@ fn args_of(
         extra_args: &["--offline".into()],
         parent_address: None,
         todo: None,
+        handle: "h",
+        max_turns: pi_ext_subagents::gates::hard_turns(agent.max_turns, 2),
+        max_cost: None,
+        schema_file: None,
+        cache_retention: None,
+        delegation: None,
+        extra_prompt: None,
     })
 }
 
@@ -76,7 +83,11 @@ fn agent_model_drops_parent_thinking() {
     assert_eq!(flag(&spec.args, "--model"), Some("openai/gpt-x"));
     assert_eq!(flag(&spec.args, "--thinking"), None);
     assert_eq!(flag(&spec.args, "--exclude-tools"), Some("subagent"));
-    assert_eq!(flag(&spec.args, "--max-turns"), Some("5"));
+    assert_eq!(
+        flag(&spec.args, "--max-turns"),
+        Some("7"),
+        "the turn cap and 2 grace turns"
+    );
     assert!(flag(&spec.args, "--system-prompt").is_some());
     assert_eq!(spec.args.last().map(String::as_str), Some(" @file task"));
 
@@ -123,6 +134,13 @@ fn inherited_thinking_modes_become_their_effort() {
                 extra_args: &[],
                 parent_address: None,
                 todo: None,
+                handle: "h",
+                max_turns: None,
+                max_cost: None,
+                schema_file: None,
+                cache_retention: None,
+                delegation: None,
+                extra_prompt: None,
             });
             flag(&spec.args, "--thinking").map(str::to_owned)
         };
@@ -169,6 +187,13 @@ fn no_parent_model_passes_no_model_flag() {
         extra_args: &[],
         parent_address: None,
         todo: None,
+        handle: "h",
+        max_turns: None,
+        max_cost: None,
+        schema_file: None,
+        cache_retention: None,
+        delegation: None,
+        extra_prompt: None,
     });
     assert_eq!(flag(&spec.args, "--model"), None);
     assert_eq!(flag(&spec.args, "--thinking"), None);
@@ -189,6 +214,13 @@ fn messaging_passes_the_parent_address_and_keeps_agent_message_in_tool_lists() {
         extra_args: &[],
         parent_address: Some("parent-session"),
         todo: None,
+        handle: "h",
+        max_turns: None,
+        max_cost: None,
+        schema_file: None,
+        cache_retention: None,
+        delegation: None,
+        extra_prompt: None,
     });
     assert!(
         spec.env

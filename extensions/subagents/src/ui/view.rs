@@ -4,7 +4,7 @@
 use pi_ext_sdk::style;
 
 use crate::agent::Source;
-use crate::runs::{Run, Status};
+use crate::runs::Run;
 use crate::ui::draft::{Draft, FIELDS, Field};
 use crate::ui::flows::{Modal, TextThen};
 use crate::ui::form::detail_lines;
@@ -65,7 +65,7 @@ pub fn render(
 }
 
 fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {
-    let running = runs.iter().filter(|r| r.status == Status::Running).count();
+    let running = runs.iter().filter(|r| r.status.is_active()).count();
     let tab = |label: &str, on: bool| {
         if on {
             style::bold(&paint.accent(&format!("[{label}]")))
@@ -97,6 +97,7 @@ pub fn badge(entry: &Entry, paint: &Paint) -> String {
         (None, Source::Project) => paint.fg("success", &text),
         (None, Source::Global) => paint.fg("info", &text),
         (None, Source::Builtin) => paint.muted(&text),
+        (None, Source::Package) => paint.fg("warning", &text),
     }
 }
 

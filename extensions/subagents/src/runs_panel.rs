@@ -3,7 +3,7 @@
 use pi_ext_sdk::prelude::*;
 
 use crate::render::detail_lines;
-use crate::runs::{Run, Status, first_line, format_duration};
+use crate::runs::{Run, first_line, format_duration};
 
 const DETAIL_HEIGHT: usize = 30;
 
@@ -40,9 +40,7 @@ impl RunsView {
                 self.scroll = 0;
             }
         } else if (key.is("c") || key.is("x"))
-            && let Some(run) = runs
-                .get(self.selected)
-                .filter(|r| r.status == Status::Running)
+            && let Some(run) = runs.get(self.selected).filter(|r| r.status.is_active())
         {
             return Action::Cancel(run.id.clone());
         }

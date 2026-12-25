@@ -127,8 +127,11 @@ async fn new_host_gets_entries_and_the_section_skips_them() {
         .iter()
         .map(|e| e["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["explore", "build", "advisor", "reviewer"]);
-    let reviewer = &entries[3];
+    assert_eq!(
+        names,
+        ["explore", "build", "advisor", "general-purpose", "reviewer"]
+    );
+    let reviewer = &entries[4];
     assert_eq!(reviewer["exposure"], "deferred");
     assert!(reviewer.get("path").is_none());
 

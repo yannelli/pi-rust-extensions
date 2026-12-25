@@ -13,28 +13,90 @@ pub struct ToolCall {
     pub is_error: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Usage {
     pub input: u64,
     pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
     pub cost: f64,
+}
+
+impl Usage {
+    pub fn plus(&self, other: &Usage) -> Usage {
+        Usage {
+            input: self.input + other.input,
+            output: self.output + other.output,
+            cache_read: self.cache_read + other.cache_read,
+            cache_write: self.cache_write + other.cache_write,
+            cost: self.cost + other.cost,
+        }
+    }
+
+    pub fn tokens(&self) -> u64 {
+        self.input + self.output + self.cache_read + self.cache_write
+    }
+
+    /// The usage of one message (`message.usage`).
+    pub fn of_message(usage: &Value) -> Usage {
+        let n = |key: &str| usage[key].as_u64().unwrap_or(0);
+        Usage {
+            input: n("input"),
+            output: n("output"),
+            cache_read: n("cacheRead"),
+            cache_write: n("cacheWrite"),
+            cost: usage["cost"]["total"]
+                .as_f64()
+                .or_else(|| usage["cost"].as_f64())
+                .unwrap_or(0.0),
+        }
+    }
+
+    /// A `usage` object from tool details, with plain token fields.
+    pub fn of_details(usage: &Value) -> Usage {
+        serde_json::from_value(usage.clone()).unwrap_or_default()
+    }
+}
+
+/// A subagent the child started, as its `subagent` results report it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ChildRun {
+    pub id: String,
+    pub agent: String,
+    pub status: String,
+    /// The child's usage including its own children.
+    pub usage: Usage,
+    pub session_file: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Progress {
     pub turns: u32,
+    /// Turns that ended.
+    pub turns_done: u32,
     pub tools: Vec<ToolCall>,
     /// Text of the assistant message in progress, or of the last one.
     pub text: String,
     pub final_text: Option<String>,
     pub error: Option<String>,
     pub usage: Usage,
+    /// Tokens of the last model call: its prompt and answer.
+    pub context_tokens: u64,
     pub model: Option<String>,
     pub settled: bool,
     /// The `details` of the last successful child `todo` or `todo_tree` call.
     pub todo: Option<Value>,
+    /// The message of a `run_limit` event.
+    pub limit: Option<String>,
+    /// The value of the `output` event of `--output-schema`.
+    pub structured: Option<Value>,
+    pub children: Vec<ChildRun>,
+    /// The usage of all children, summed.
+    pub nested: Usage,
+    pub verify: Option<crate::gates::VerifyResult>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +105,10 @@ pub enum Effect {
     Changed,
     /// A successful child `todo` or `todo_tree` call; holds its result `details`.
     Todo(Value),
+    /// An assistant message ended; holds its usage.
+    Message(Usage),
+    /// A turn ended; holds the number of ended turns.
+    Turn(u32),
 }
 
 impl Progress {
@@ -57,6 +123,10 @@ impl Progress {
         let kind = event.get("type").and_then(Value::as_str).unwrap_or("");
         match kind {
             "turn_start" => self.turns += 1,
+            "turn_end" => {
+                self.turns_done += 1;
+                return Effect::Turn(self.turns_done);
+            }
             "message_start" if role(&event["message"]) == "assistant" => self.text.clear(),
             "message_update" => {
                 let update = &event["assistantMessageEvent"];
@@ -66,7 +136,10 @@ impl Progress {
                 self.text.push_str(update["delta"].as_str().unwrap_or(""));
             }
             "message_end" if role(&event["message"]) == "assistant" => {
-                self.end_message(&event["message"])
+                return Effect::Message(self.end_message(&event["message"]));
+            }
+            "message_end" if event["message"]["customType"].is_string() => {
+                return self.end_custom(&event["message"]);
             }
             "tool_execution_start" => self.tools.push(ToolCall {
                 id: str_of(event, "toolCallId"),
@@ -84,12 +157,19 @@ impl Progress {
                 }
             }
             "agent_settled" => self.settled = true,
+            "run_limit" => {
+                let message = event["message"]
+                    .as_str()
+                    .unwrap_or("stopped at a run limit");
+                self.limit = Some(message.to_owned());
+            }
+            "output" => self.structured = Some(event["value"].clone()),
             _ => return Effect::None,
         }
         Effect::Changed
     }
 
-    fn end_message(&mut self, message: &Value) {
+    fn end_message(&mut self, message: &Value) -> Usage {
         self.text = message_text(message);
         if !self.text.is_empty() {
             self.final_text = Some(self.text.clone());
@@ -101,15 +181,26 @@ impl Progress {
         } else {
             self.error = None;
         }
-        let usage = &message["usage"];
-        self.usage.input += usage["input"].as_u64().unwrap_or(0);
-        self.usage.output += usage["output"].as_u64().unwrap_or(0);
-        self.usage.cost += usage["cost"]["total"].as_f64().unwrap_or(0.0);
+        let usage = Usage::of_message(&message["usage"]);
+        self.usage = self.usage.plus(&usage);
+        if usage.tokens() > 0 {
+            self.context_tokens = usage.tokens();
+        }
         if let (Some(provider), Some(model)) =
             (message["provider"].as_str(), message["model"].as_str())
         {
             self.model = Some(format!("{provider}/{model}"));
         }
+        usage
+    }
+
+    /// A `subagent-notify` message reports the child's background children.
+    fn end_custom(&mut self, message: &Value) -> Effect {
+        if message["customType"] != crate::actions::NOTIFY_TYPE {
+            return Effect::None;
+        }
+        self.merge_children(&message["details"]["runs"]);
+        Effect::Changed
     }
 
     fn end_tool(&mut self, event: &Value) -> Effect {
@@ -120,19 +211,58 @@ impl Progress {
             call.is_error = is_error;
         }
         let details = &event["result"]["details"];
-        if matches!(event["toolName"].as_str(), Some("todo" | "todo_tree"))
-            && !is_error
-            && details.is_object()
-        {
-            self.todo = Some(details.clone());
-            return Effect::Todo(details.clone());
+        match event["toolName"].as_str() {
+            Some("todo" | "todo_tree") if !is_error && details.is_object() => {
+                self.todo = Some(details.clone());
+                return Effect::Todo(details.clone());
+            }
+            Some("subagent") => self.merge_children(&details["runs"]),
+            _ => {}
         }
         Effect::Changed
     }
 
-    /// The answer of the run: the last assistant text.
+    /// Adds or updates the child runs in `runs` (the `runs` of `subagent` details) and sums their
+    /// usage again.
+    fn merge_children(&mut self, runs: &Value) {
+        for run in runs.as_array().into_iter().flatten() {
+            let Some(id) = run["id"].as_str() else {
+                continue;
+            };
+            let usage = if run["totalUsage"].is_object() {
+                Usage::of_details(&run["totalUsage"])
+            } else {
+                Usage::of_details(&run["usage"])
+            };
+            let child = ChildRun {
+                id: id.to_owned(),
+                agent: run["agent"].as_str().unwrap_or("").to_owned(),
+                status: run["status"].as_str().unwrap_or("").to_owned(),
+                usage,
+                session_file: run["sessionFile"].as_str().unwrap_or("").to_owned(),
+            };
+            match self.children.iter_mut().find(|c| c.id == id) {
+                Some(known) => *known = child,
+                None => self.children.push(child),
+            }
+        }
+        self.nested = self
+            .children
+            .iter()
+            .fold(Usage::default(), |sum, child| sum.plus(&child.usage));
+    }
+
+    /// The answer of the run: the structured output when there is one, else the last text.
     pub fn output(&self) -> String {
+        if let Some(value) = &self.structured {
+            return serde_json::to_string_pretty(value).unwrap_or_default();
+        }
         self.final_text.clone().unwrap_or_else(|| self.text.clone())
+    }
+
+    /// The tool call that runs now.
+    pub fn current_tool(&self) -> Option<&ToolCall> {
+        self.tools.last().filter(|call| !call.done)
     }
 }
 
@@ -166,6 +296,7 @@ pub fn summarize(args: &Value) -> String {
         "pattern",
         "query",
         "url",
+        "task",
         "action",
     ];
     let text = keys
@@ -183,5 +314,55 @@ pub fn summarize(args: &Value) -> String {
         format!("{cut}\u{2026}")
     } else {
         line
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn usage_context_limits_and_output_fold_in() {
+        let mut p = Progress::default();
+        let usage = json!({"input": 100, "output": 20, "cacheRead": 900, "cacheWrite": 0, "cost": {"total": 0.01}});
+        let effect = p.apply(&json!({"type": "message_end", "message": {"role": "assistant", "content": "hi", "usage": usage}}));
+        assert_eq!(
+            effect,
+            Effect::Message(Usage {
+                input: 100,
+                output: 20,
+                cache_read: 900,
+                cache_write: 0,
+                cost: 0.01
+            })
+        );
+        assert_eq!(p.context_tokens, 1020);
+        assert_eq!(p.apply(&json!({"type": "turn_end"})), Effect::Turn(1));
+        p.apply(&json!({"type": "run_limit", "message": "stopped after 3 turns (--max-turns)"}));
+        assert_eq!(
+            p.limit.as_deref(),
+            Some("stopped after 3 turns (--max-turns)")
+        );
+        p.apply(&json!({"type": "output", "value": {"ok": true}}));
+        assert!(p.output().contains("\"ok\": true"));
+    }
+
+    #[test]
+    fn nested_subagent_results_roll_up() {
+        let mut p = Progress::default();
+        let details = json!({"runs": [
+            {"id": "c1", "agent": "explore", "status": "completed", "usage": {"input": 10, "output": 5, "cost": 0.5}},
+            {"id": "c2", "agent": "build", "status": "running", "totalUsage": {"input": 7, "output": 3, "cost": 0.25}}
+        ]});
+        p.apply(&json!({"type": "tool_execution_end", "toolName": "subagent", "toolCallId": "t", "result": {"details": details}}));
+        assert_eq!(p.children.len(), 2);
+        assert_eq!(p.nested.input, 17);
+        let notify = json!({"type": "message_end", "message": {"role": "custom", "customType": "subagent-notify",
+            "details": {"runs": [{"id": "c2", "agent": "build", "status": "completed", "totalUsage": {"input": 9, "output": 4, "cost": 0.5}}]}}});
+        p.apply(&notify);
+        assert_eq!(p.children[1].status, "completed");
+        assert_eq!(p.nested.input, 19);
+        assert!((p.nested.cost - 1.0).abs() < 1e-9);
     }
 }

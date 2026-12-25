@@ -1,7 +1,8 @@
-//! The `list`, `status`, and `stop` actions, run details, and background completion messages.
+//! The tool actions besides running: `list`, `status`, `output`, `steer`, `stop`, and
+//! `background`; run details; and the completion notices of background runs.
 
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::Instant;
 
 use pi_ext_sdk::DeliverAs;
 use pi_ext_sdk::prelude::*;
@@ -10,22 +11,32 @@ use tokio::task::JoinSet;
 use crate::agent::AgentDef;
 use crate::app::App;
 use crate::jobs::Started;
+use crate::messaging::{self, KIND_STEER, Letter};
 use crate::render;
 use crate::runs::{Run, Status};
 use crate::store;
 
-/// The custom message type of a finished `async` call, as pi-subagents names it.
+/// The custom message type of finished background runs, as pi-subagents names it.
 pub const NOTIFY_TYPE: &str = "subagent-notify";
 const DELIVERY_ATTEMPTS: u32 = 6;
+const OUTPUT_PAGE: usize = 20_000;
 
-pub fn list_agents(agents: &[AgentDef]) -> ToolResult {
+pub fn list_agents(agents: &[AgentDef], config: &crate::config::Config) -> ToolResult {
     let lines: Vec<String> = agents
         .iter()
         .map(|a| {
+            let source = match &a.package {
+                Some(package) => format!("package {package}"),
+                None => a.source.label().to_owned(),
+            };
+            let off = if crate::resolve::enabled(a, config) {
+                ""
+            } else {
+                ", disabled"
+            };
             format!(
-                "- {} ({}): {} [tools: {}; model: {}]",
+                "- {} ({source}{off}): {} [tools: {}; model: {}]",
                 a.name,
-                a.source.label(),
                 a.description,
                 a.tools_label(),
                 a.model_label()
@@ -37,7 +48,7 @@ pub fn list_agents(agents: &[AgentDef]) -> ToolResult {
 
 pub fn status(app: &App, id: Option<&str>) -> ToolResult {
     let runs: Vec<Run> = match id {
-        Some(id) => app.runs.get(id).into_iter().collect(),
+        Some(id) => app.runs.find(id).into_iter().collect(),
         None => app.runs.all(),
     };
     if runs.is_empty() {
@@ -54,16 +65,143 @@ pub fn status(app: &App, id: Option<&str>) -> ToolResult {
     ToolResult::text(text).details(run_details(&runs))
 }
 
+/// The whole answer of a run, a page at a time: `offset` and `limit` in characters.
+pub fn output(
+    app: &App,
+    id: Option<&str>,
+    offset: Option<usize>,
+    limit: Option<usize>,
+) -> ToolResult {
+    let Some(id) = id else {
+        return ToolResult::error("output needs `id`.");
+    };
+    let Some(run) = app.runs.find(id).or_else(|| stored_run(app, id)) else {
+        return ToolResult::error(format!("No run {id}."));
+    };
+    let text = run.result_text();
+    let total = text.chars().count();
+    let offset = offset.unwrap_or(0).min(total);
+    let limit = limit.unwrap_or(OUTPUT_PAGE).max(1);
+    let page: String = text.chars().skip(offset).take(limit).collect();
+    let end = offset + page.chars().count();
+    let mut shown = page;
+    if end < total {
+        shown.push_str(&format!(
+            "\n\n[{end} of {total} characters; continue with offset {end}]"
+        ));
+    }
+    let details = json!({
+        "id": run.id, "handle": run.handle, "status": run.status, "offset": offset, "end": end,
+        "total": total, "structured": run.progress.structured, "sessionFile": run.session_file,
+    });
+    ToolResult::text(shown).details(details)
+}
+
+/// A finished run of an earlier pi process, from its run directory.
+fn stored_run(app: &App, key: &str) -> Option<Run> {
+    let root = store::runs_root(&app.agent_dir()?);
+    let meta = crate::jobs::read_meta(app, &root, key)?;
+    let mut run = Run::from_meta(&meta, true);
+    let report: Option<crate::call::Report> =
+        crate::call::read_json(&root.join(&meta.id).join(crate::call::RESULT_FILE));
+    match report.and_then(|r| r.runs.into_iter().find(|r| r.id == meta.id)) {
+        Some(report) => {
+            run.status = report.status;
+            run.progress = report.progress;
+            run.exit_code = report.exit_code;
+        }
+        None => {
+            let mut transcript = crate::transcript::Transcript::new(&meta.session_file);
+            transcript.refresh();
+            let last = transcript.items.iter().rev().find_map(|item| match item {
+                crate::transcript::Item::Assistant { text, .. } if !text.trim().is_empty() => {
+                    Some(text.clone())
+                }
+                _ => None,
+            });
+            run.status = Status::Completed;
+            run.progress.final_text = last;
+        }
+    }
+    run.finished = Some(Instant::now());
+    Some(run)
+}
+
 pub fn stop(app: &App, id: Option<&str>) -> ToolResult {
-    match id {
-        None => ToolResult::error("stop needs `id`."),
-        Some(id) if app.runs.cancel(id) => ToolResult::text(format!("Stopping run {id}.")),
-        Some(id) => ToolResult::error(format!("Run {id} is not running.")),
+    let Some(id) = id else {
+        return ToolResult::error("stop needs `id`.");
+    };
+    match app.runs.find(id) {
+        Some(run) if app.runs.cancel(&run.id) => {
+            ToolResult::text(format!("Stopping run {} ({}).", run.id, run.handle))
+        }
+        _ => ToolResult::error(format!("Run {id} is not running.")),
     }
 }
 
-/// Waits for the runs of one `async` call, rewrites `<asyncDir>/status.json` after each run ends,
-/// and sends the `subagent-notify` message.
+/// Sends `message` to an active run; it arrives after the run's current tool call.
+pub fn steer(
+    app: &App,
+    host: &Host,
+    id: &str,
+    message: &str,
+    from: &str,
+) -> std::result::Result<String, String> {
+    if message.trim().is_empty() {
+        return Err("steer needs `message`.".into());
+    }
+    let run = app.runs.find(id).ok_or_else(|| format!("No run {id}."))?;
+    if !run.status.is_active() {
+        return Err(format!(
+            "Run {} is {}; use action resume to continue it.",
+            run.handle,
+            run.status.as_str()
+        ));
+    }
+    let letter = Letter {
+        from: from.to_owned(),
+        agent: "parent".into(),
+        text: message.trim().to_owned(),
+        sent_at: messaging::now_ms(),
+        kind: Some(KIND_STEER.into()),
+    };
+    messaging::post(
+        &messaging::mailbox_root(&host.agent_dir()),
+        &run.id,
+        &letter,
+    )
+    .map_err(|err| format!("Cannot send: {err}"))?;
+    crate::bus::run_event(app, host, "run.steered", &run.id);
+    let when = if run.status == Status::Queued {
+        "when it starts"
+    } else {
+        "after its current tool call"
+    };
+    Ok(format!(
+        "Sent to {} ({}); it reads the message {when}.",
+        run.handle, run.id
+    ))
+}
+
+/// Moves active foreground runs to the background; the waiting call returns, and the results
+/// arrive as a message.
+pub fn background(app: &App, host: &Host, ids: &[String]) -> Vec<String> {
+    let moved: Vec<String> = ids
+        .iter()
+        .filter(|id| app.runs.to_background(id))
+        .cloned()
+        .collect();
+    for id in &moved {
+        crate::bus::run_event(app, host, "run.backgrounded", id);
+    }
+    if !moved.is_empty() {
+        app.start_widget(host);
+    }
+    moved
+}
+
+/// Waits for the runs of one background call, rewrites `<asyncDir>/status.json` after each run
+/// ends, and queues the completion notice.
 pub async fn report_when_done(
     app: App,
     host: Host,
@@ -80,11 +218,23 @@ pub async fn report_when_done(
         store::write_status(&async_dir, &collect(&app, &ids));
     }
     let _ = app.draw_widget(&host).await;
-    let message = notify_message(&collect(&app, &ids), mode);
-    deliver_with_retry(&host, message, "subagents").await;
+    app.outbox.push(collect(&app, &ids), mode);
+    flush_later(app, host).await;
 }
 
-/// The `subagent-notify` message of the finished runs of one `async` call.
+/// Sends the waiting notices once the batch window passed without a newer one. The detached
+/// tracker may send them first, merged with its own; then this finds nothing.
+pub async fn flush_later(app: App, host: Host) {
+    let window = std::time::Duration::from_millis(app.config(&host).batch_ms);
+    tokio::time::sleep(window + std::time::Duration::from_millis(50)).await;
+    if let Some((runs, mode)) = app.outbox.take_ready(window, false)
+        && !deliver_with_retry(&host, notify_message(&runs, mode), "subagents").await
+    {
+        app.outbox.push(runs, mode);
+    }
+}
+
+/// The `subagent-notify` message of finished runs.
 pub fn notify_message(runs: &[Run], mode: &str) -> CustomMessage {
     CustomMessage::new(NOTIFY_TYPE, notify_text(runs))
         .display(true)
@@ -100,15 +250,13 @@ pub fn wake_data(source: &str) -> Value {
 
 /// Sends `message`, retrying with backoff while pi does not accept it (for example during
 /// `/reload`), then emits `agent:wake` so a sleeping agent sees it at once.
-pub async fn deliver_with_retry(host: &Host, message: CustomMessage, source: &str) {
-    let mut delay = Duration::from_millis(500);
+pub async fn deliver_with_retry(host: &Host, message: CustomMessage, source: &str) -> bool {
+    let mut delay = std::time::Duration::from_millis(500);
     for attempt in 1..=DELIVERY_ATTEMPTS {
         match host.send_message(message.clone()).await {
             Ok(()) => {
-                let _ = host
-                    .emit(crate::messaging::WAKE_CHANNEL, wake_data(source))
-                    .await;
-                return;
+                let _ = host.emit(messaging::WAKE_CHANNEL, wake_data(source)).await;
+                return true;
             }
             Err(err) if attempt == DELIVERY_ATTEMPTS => {
                 pi_ext_sdk::warn!("cannot deliver the subagent result: {}", err.message());
@@ -119,6 +267,7 @@ pub async fn deliver_with_retry(host: &Host, message: CustomMessage, source: &st
             }
         }
     }
+    false
 }
 
 /// The header line, then per run its directory and session file, then the run results.
@@ -143,10 +292,18 @@ pub fn notify_text(runs: &[Run]) -> String {
     }
     let summary: Vec<String> = runs
         .iter()
-        .map(|r| format!("{} {} ({})", r.id, r.status.as_str(), r.agent))
+        .map(|r| {
+            format!(
+                "{} {} ({}, @{})",
+                r.id,
+                r.status.as_str(),
+                r.agent,
+                r.handle
+            )
+        })
         .collect();
     format!(
-        "{}\n\nBackground subagent run(s) finished: {}.\n\n{}",
+        "{}\n\nBackground subagent run(s) finished: {}. Continue a run with action resume and its id.\n\n{}",
         lines.join("\n"),
         summary.join(", "),
         render::final_text(runs)
@@ -157,7 +314,7 @@ fn outcome(status: Status) -> &'static str {
     match status {
         Status::Cancelled => "stopped",
         Status::Completed => "completed",
-        Status::Failed | Status::Running => "failed",
+        Status::Failed | Status::Running | Status::Queued => "failed",
     }
 }
 
@@ -170,13 +327,12 @@ pub fn run_details(runs: &[Run]) -> Value {
     let runs: Vec<Value> = runs
         .iter()
         .map(|r| {
-            json!({
-                "id": r.id, "agent": r.agent, "task": r.task, "status": r.status,
-                "background": r.background, "model": r.progress.model.clone().or_else(|| r.model.clone()),
-                "turns": r.progress.turns, "tools": r.progress.tools, "usage": r.progress.usage,
-                "output": r.progress.output(), "exitCode": r.exit_code,
-                "durationMs": r.elapsed().as_millis() as u64, "sessionFile": r.session_file,
-            })
+            let mut row = crate::bus::run_json(r);
+            row["tools"] = json!(r.progress.tools);
+            row["output"] = json!(r.progress.output());
+            row["exitCode"] = json!(r.exit_code);
+            row["structured"] = r.progress.structured.clone().unwrap_or(Value::Null);
+            row
         })
         .collect();
     json!({ "runs": runs })
@@ -189,7 +345,7 @@ pub fn call_details(runs: &[Run], mode: &str) -> Value {
     let results: Vec<Value> = runs
         .iter()
         .enumerate()
-        .filter(|(_, r)| r.status != Status::Running)
+        .filter(|(_, r)| !r.status.is_active())
         .map(|(index, r)| {
             let mut row = json!({
                 "index": index, "agent": r.agent, "success": r.status == Status::Completed,
