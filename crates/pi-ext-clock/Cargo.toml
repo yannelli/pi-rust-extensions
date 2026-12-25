@@ -1,0 +1,19 @@
+[package]
+name = "pi-ext-clock"
+description = "Dependency-free time zones, cron, durations, triggers, and file locks for pi-rust extensions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version = "1.89"
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true
