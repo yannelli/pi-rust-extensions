@@ -219,7 +219,7 @@ impl Footer {
         self.lock().sent = None;
     }
 
-    pub(crate) fn usage_provider(&self) -> Option<&'static str> {
+    pub(crate) fn usage_provider(&self) -> Option<String> {
         let state = self.lock();
         let config = state.preview.as_ref().unwrap_or(&state.config);
         let StatusLineConfig::Builtin(line) = config.as_ref()? else {
@@ -229,7 +229,9 @@ impl Footer {
             return None;
         }
         let ctx = state.ctx.as_ref()?;
-        crate::segments::usage::usage_provider(&ctx.model.as_ref()?.provider)
+        let login = crate::model::auth_provider(ctx.footer.as_ref());
+        let model_provider = ctx.model.as_ref().map(|model| model.provider.as_str());
+        crate::segments::usage::usage_provider(model_provider, login.as_deref())
     }
 
     pub fn has_refresh(&self) -> Option<std::time::Duration> {
