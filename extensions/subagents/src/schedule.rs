@@ -161,8 +161,8 @@ pub fn take_due(file: &Path, now: i64) -> std::io::Result<Vec<Entry>> {
     })
 }
 
-pub fn read(file: &Path) -> Book {
-    lock::read_json(file)
+pub fn read(file: &Path) -> std::io::Result<Book> {
+    lock::load_json(file)
 }
 
 /// Starts the due schedules of the current session every second while scheduling is on.
@@ -171,6 +171,7 @@ pub async fn serve(app: App, host: Host) -> Result<()> {
         return Ok(());
     }
     tokio::spawn(async move {
+        let mut reported: Option<String> = None;
         loop {
             tokio::time::sleep(TICK).await;
             if !app.config(&host).scheduling {
@@ -178,9 +179,19 @@ pub async fn serve(app: App, host: Host) -> Result<()> {
             }
             let file = session_path(&host);
             let due = match take_due(&file, pi_ext_clock::now_ms()) {
-                Ok(due) => due,
+                Ok(due) => {
+                    reported = None;
+                    due
+                }
                 Err(err) => {
-                    pi_ext_sdk::debug!("subagents: schedules unavailable: {err}");
+                    let text = format!("Schedules are paused: {err}");
+                    if reported.as_deref() != Some(text.as_str()) {
+                        pi_ext_sdk::warn!("subagents: {text}");
+                        if host.has_ui() {
+                            let _ = host.notify_warning(text.clone()).await;
+                        }
+                        reported = Some(text);
+                    }
                     continue;
                 }
             };
@@ -310,7 +321,10 @@ Cancel with action unschedule and id {}.",
 }
 
 pub fn list_result(_app: &App, host: &Host) -> ToolResult {
-    let book = read(&session_path(host));
+    let book = match read(&session_path(host)) {
+        Ok(book) => book,
+        Err(err) => return ToolResult::error(format!("Cannot read the schedules: {err}")),
+    };
     if book.schedules.is_empty() {
         return ToolResult::text("No schedules in this session.");
     }
@@ -373,14 +387,27 @@ mod tests {
         create(&file, &once, &request(), now).unwrap();
         assert!(take_due(&file, now + 60_000).unwrap().is_empty());
         assert_eq!(take_due(&file, now + 5 * 60_000).unwrap().len(), 1);
-        assert_eq!(read(&file).schedules.len(), 1);
+        assert_eq!(read(&file).unwrap().schedules.len(), 1);
         assert_eq!(take_due(&file, now + 15 * 60_000).unwrap().len(), 1);
         assert!(
             take_due(&file, now + 15 * 60_000).unwrap().is_empty(),
             "no second fire"
         );
         assert_eq!(take_due(&file, now + 30 * 60_000).unwrap()[0].runs, 2);
-        assert!(read(&file).schedules.is_empty(), "spent after max runs");
+        assert!(
+            read(&file).unwrap().schedules.is_empty(),
+            "spent after max runs"
+        );
+        std::fs::write(&file, "{damaged").unwrap();
+        let err = create(&file, &every, &request(), now).unwrap_err();
+        assert!(err.contains("not valid JSON"), "{err}");
+        assert!(take_due(&file, now + 60 * 60_000).is_err());
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "{damaged",
+            "a damaged file stays as it is"
+        );
+        std::fs::remove_file(&file).unwrap();
         let bad = ScheduleParam {
             every: Some("10s".into()),
             ..ScheduleParam::default()

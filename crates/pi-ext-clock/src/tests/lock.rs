@@ -3,7 +3,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use crate::lock::{FileLock, read_json, update_json};
+use crate::lock::{FileLock, load_json, read_json, update_json};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -96,4 +96,26 @@ fn read_json_defaults() {
     assert_eq!(read_json::<u64>(&path), 0);
     std::fs::write(&path, "42").unwrap();
     assert_eq!(read_json::<u64>(&path), 42);
+}
+
+#[test]
+fn update_json_refuses_a_damaged_file_and_keeps_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.json");
+    std::fs::write(&path, "{not json").unwrap();
+    let err = update_json(&path, TIMEOUT, |n: &mut u64| {
+        *n += 1;
+        (true, ())
+    })
+    .unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(
+        err.to_string().contains("state.json is not valid JSON"),
+        "{err}"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "{not json");
+    assert_eq!(
+        load_json::<u64>(&dir.path().join("missing.json")).unwrap(),
+        0
+    );
 }

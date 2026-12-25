@@ -59,7 +59,8 @@ impl Drop for FileLock {
 }
 
 /// Read-modify-write of the JSON file at `path` under `<path>.lock`: reads `T` (default when
-/// missing or invalid), runs `f`, and writes atomically when `f` returns true.
+/// missing), runs `f`, and writes atomically when `f` returns true. A file that exists but does
+/// not parse is an error and stays as it is, so a damaged file is never replaced unseen.
 pub fn update_json<T, R>(
     path: &Path,
     timeout: Duration,
@@ -69,12 +70,31 @@ where
     T: serde::de::DeserializeOwned + serde::Serialize + Default,
 {
     let _lock = FileLock::acquire(&sibling(path, ".lock", "")?, timeout)?;
-    let mut value: T = read_json(path);
+    let mut value: T = load_json(path)?;
     let (changed, output) = f(&mut value);
     if changed {
         write_atomic(path, &serde_json::to_vec_pretty(&value)?)?;
     }
     Ok(output)
+}
+
+/// The JSON value at `path`; the default when the file is missing, an `InvalidData` error that
+/// names the file when it does not parse.
+pub fn load_json<T: serde::de::DeserializeOwned + Default>(path: &Path) -> io::Result<T> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(err) => return Err(err),
+    };
+    serde_json::from_slice(&bytes).map_err(|err| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "{} is not valid JSON ({err}); fix or remove it",
+                path.display()
+            ),
+        )
+    })
 }
 
 /// The JSON value at `path`, or the default when the file is missing or invalid.
