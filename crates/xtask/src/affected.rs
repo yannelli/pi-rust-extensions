@@ -58,11 +58,11 @@ fn runtime_file(path: &str) -> bool {
         })
 }
 
+/// The extension or library crate of `path`: `extensions/<name>/` or `crates/pi-ext-<name>/`.
 fn runtime_crate(path: &str) -> Option<&str> {
-    let (name, file) = if let Some(file) = path.strip_prefix("crates/pi-ext-sdk/") {
-        ("sdk", file)
-    } else {
-        path.strip_prefix("extensions/")?.split_once('/')?
+    let (name, file) = match path.strip_prefix("crates/pi-ext-") {
+        Some(rest) => rest.split_once('/')?,
+        None => path.strip_prefix("extensions/")?.split_once('/')?,
     };
     runtime_file(file).then_some(name)
 }
@@ -114,7 +114,18 @@ mod tests {
             json!({"name":"pi-ext-todo-tree","dependencies":[{"name":"pi-ext-todo","kind":null}]}),
             json!({"name":"pi-ext-todo","dependencies":[{"name":"pi-ext-sdk","kind":null}]}),
             json!({"name":"pi-ext-other","dependencies":[{"name":"pi-ext-todo","kind":"dev"}]}),
+            json!({"name":"pi-ext-clock","dependencies":[]}),
         ];
+        let names = affected(
+            ["crates/pi-ext-clock/src/cron.rs"].into_iter(),
+            &[
+                json!({"name":"pi-ext-subagents","dependencies":[{"name":"pi-ext-clock","kind":null}]}),
+            ],
+        );
+        assert!(
+            names.contains("subagents"),
+            "a library crate change releases its users"
+        );
         for path in [
             "extensions/todo/src/lib.rs",
             "extensions/todo-tree/src/lib.rs",
