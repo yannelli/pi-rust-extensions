@@ -97,6 +97,20 @@
       ]
     },
     {
+      "name": "daemon",
+      "displayName": "Daemon",
+      "description": "pi sessions in a background daemon that keep working when a terminal closes or SSH drops. Attach from any terminal, browse sessions in a TUI, get notices when a session needs you, and keep Paseo and ACP editor sessions running across reconnects.",
+      "version": "0.5.38",
+      "args": [
+        "daemon"
+      ],
+      "tags": [
+        "workflow",
+        "tui",
+        "terminal"
+      ]
+    },
+    {
       "name": "deferred",
       "displayName": "Deferred",
       "description": "Deferred loading, name-only listing, and disabling of tools, MCP tools, skills, context files, and prompt sections, with a deferred_search tool that loads them on demand.",
