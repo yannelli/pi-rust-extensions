@@ -73,6 +73,7 @@ pub fn state(f: &Fixture) -> State {
         tools: tools.map(|t| Item::new(t, "")).to_vec(),
         advertise: true,
         context_entries: false,
+        background: false,
         files: crate::ui::settings::Files::default(),
     })
 }
@@ -618,4 +619,18 @@ fn runs_list_scrolls_and_detail_pages_by_the_screen() {
         "the last page reaches the end: {}",
         end.join("\n")
     );
+}
+
+#[test]
+fn the_background_tab_leaves_for_the_agents_of_the_daemon_extension() {
+    let f = fixture();
+    let mut s = state(&f);
+    assert!(!screen(&s, 100).contains("Background"));
+    s.setup.background = true;
+    assert!(screen(&s, 100).contains("Settings  Background"));
+    assert_eq!(s.key(&Key::BackTab, &[]), Effect::Background);
+    assert_eq!(keys(&mut s, &[Key::Tab, Key::Tab]), Effect::None);
+    assert_eq!(s.tab, Tab::Settings);
+    assert!(screen(&s, 40).contains("[Settings]  Background"));
+    assert_eq!(s.key(&Key::Tab, &[]), Effect::Background);
 }

@@ -1,10 +1,10 @@
 # Benchmarks
 
-Created 2026-12-24.
+Created 2026-12-24. Last updated 2026-12-26.
 
 ## Agent sessions
 
-[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 32. Its methodology and research are in that repository.
+[pi-agent-bench](https://github.com/yannelli/pi-agent-bench) is the standard benchmark for these extensions. It runs real Pi RPC sessions against a loopback provider that replays fixed OpenAI and Anthropic streams. It compares builds in nested tiers: no extensions, the 5 most common features, 10, 15 and all 33. Its methodology and research are in that repository.
 
 Compare a change with its base on Linux:
 
@@ -31,3 +31,11 @@ pi sends each subscribed event to the extension with its payload and a context s
 ## Native calls
 
 `scripts/bench-runtime.py` measures direct extension calls without the agent loop: `todo` list calls, `tool-results` cleanup of 1,000 terminal lines, and startup with 1 and 22 extensions. Run `python3 scripts/bench-runtime.py --help` for the build commands.
+
+## Daemon
+
+`scripts/bench-daemon.py` compares builds of pi and of the [`daemon`](../extensions/daemon/README.md) extension in paired rounds: start times and memory of pi with and without the extension, and the daemon's memory, idle CPU, attach time, key echo, and relay speed. It takes about a minute.
+
+```bash
+python3 scripts/bench-daemon.py before=PI,PI_RUST_EXT after=PI,PI_RUST_EXT
+```

@@ -97,6 +97,113 @@
       ]
     },
     {
+      "name": "daemon",
+      "displayName": "Daemon",
+      "description": "Agents that keep working in the background when a terminal closes or SSH drops. Show them all with `pi agents` or the left arrow key, start them with `pi --bg`, open one from any terminal, and keep Paseo and ACP editor sessions running across reconnects.",
+      "version": "0.5.38",
+      "args": [
+        "daemon"
+      ],
+      "cli": [
+        {
+          "name": "agents",
+          "usage": "[command]",
+          "description": "Show the background agents; `pi agents help` lists the commands",
+          "args": [
+            "daemon",
+            "agents"
+          ]
+        },
+        {
+          "name": "attach",
+          "usage": "[agent]",
+          "description": "Open a background agent in this terminal",
+          "args": [
+            "daemon",
+            "agents",
+            "attach"
+          ]
+        },
+        {
+          "name": "logs",
+          "usage": "<agent> [-f]",
+          "description": "Show a background agent's conversation",
+          "args": [
+            "daemon",
+            "agents",
+            "logs"
+          ]
+        },
+        {
+          "name": "stop",
+          "usage": "<agent>...",
+          "description": "Stop background agents",
+          "args": [
+            "daemon",
+            "agents",
+            "stop"
+          ]
+        },
+        {
+          "name": "respawn",
+          "usage": "<agent>...|--all",
+          "description": "Start background agents again with their conversations",
+          "args": [
+            "daemon",
+            "agents",
+            "respawn"
+          ]
+        },
+        {
+          "name": "rm",
+          "usage": "<agent>...",
+          "description": "Remove ended background agents from the list",
+          "args": [
+            "daemon",
+            "agents",
+            "rm"
+          ]
+        },
+        {
+          "name": "daemon",
+          "usage": "[command]",
+          "description": "Set up the daemon that runs background agents",
+          "args": [
+            "daemon"
+          ]
+        },
+        {
+          "flags": [
+            "--bg"
+          ],
+          "usage": "<task>",
+          "description": "Start a background agent with this task",
+          "args": [
+            "daemon",
+            "agents",
+            "bg"
+          ]
+        },
+        {
+          "flags": [
+            "--daemon"
+          ],
+          "usage": "--mode rpc|acp",
+          "description": "Run pi in the daemon for Paseo or an editor; =NAME reconnects",
+          "args": [
+            "daemon",
+            "agents",
+            "proxy"
+          ]
+        }
+      ],
+      "tags": [
+        "workflow",
+        "tui",
+        "terminal"
+      ]
+    },
+    {
       "name": "deferred",
       "displayName": "Deferred",
       "description": "Deferred loading, name-only listing, and disabling of tools, MCP tools, skills, context files, and prompt sections, with a deferred_search tool that loads them on demand.",

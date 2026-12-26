@@ -15,15 +15,17 @@ const CATALOG_KEYS: [&str; 4] = [
     "minPiVersion",
     "extensions",
 ];
-const EXTENSION_KEYS: [&str; 7] = [
+const EXTENSION_KEYS: [&str; 8] = [
     "binary",
     "name",
     "displayName",
     "description",
     "version",
     "args",
+    "cli",
     "tags",
 ];
+const COMMAND_KEYS: [&str; 5] = ["name", "flags", "usage", "description", "args"];
 
 /// Builds the schema v1 index. `version` is the workspace version; the tag must be `v<version>`.
 pub fn build_index(
@@ -152,7 +154,7 @@ fn build_extension(entry: &Value, version: &str) -> Result<Value, String> {
         None => Vec::new(),
         Some(value) => string_list(value, &context, "tags")?,
     };
-    Ok(json!({
+    let mut extension = json!({
         "name": name,
         "displayName": display_name,
         "description": description,
@@ -161,7 +163,57 @@ fn build_extension(entry: &Value, version: &str) -> Result<Value, String> {
         "args": args,
         "tags": tags,
         "platforms": TARGETS,
-    }))
+    });
+    if let Some(cli) = entry.get("cli") {
+        let commands = cli
+            .as_array()
+            .ok_or_else(|| format!("{context}: cli must be an array"))?;
+        let commands: Result<Vec<Value>, String> = commands
+            .iter()
+            .map(|command| shell_command(command, name, &context))
+            .collect();
+        extension["cli"] = Value::Array(commands?);
+    }
+    Ok(extension)
+}
+
+/// A shell command that pi adds for the extension (`pi <name>` or `pi --<flag>`).
+fn shell_command(command: &Value, extension: &str, context: &str) -> Result<Value, String> {
+    let context = format!("{context}: cli");
+    let fields = as_object(command, &context)?;
+    reject_unknown_keys(fields, &COMMAND_KEYS, &context)?;
+    let is_word = |word: &str| {
+        word.len() <= 32
+            && word.starts_with(|c: char| c.is_ascii_lowercase())
+            && is_extension_name(word)
+    };
+    let name = optional_string(fields, "name", &context)?;
+    if let Some(name) = name.filter(|name| !is_word(name)) {
+        return Err(format!("{context}: invalid command name {name:?}"));
+    }
+    let flags = match fields.get("flags") {
+        None => Vec::new(),
+        Some(value) => string_list(value, &context, "flags")?,
+    };
+    if let Some(flag) = flags
+        .iter()
+        .find(|flag| !flag.strip_prefix("--").is_some_and(is_word))
+    {
+        return Err(format!("{context}: invalid flag {flag:?}"));
+    }
+    if name.is_none() && flags.is_empty() {
+        return Err(format!("{context}: a command needs a name or flags"));
+    }
+    required_string(fields, "description", &context)?;
+    optional_string(fields, "usage", &context)?;
+    let args = fields.get("args").unwrap_or(&Value::Null);
+    let args = string_list(args, &context, "args")?;
+    if args.first().map(String::as_str) != Some(extension) {
+        return Err(format!(
+            "{context}: args must start with the extension name"
+        ));
+    }
+    Ok(command.clone())
 }
 
 fn as_object<'a>(value: &'a Value, context: &str) -> Result<&'a Map<String, Value>, String> {

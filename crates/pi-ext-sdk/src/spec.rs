@@ -122,6 +122,9 @@ pub struct ShortcutSpec {
     pub shortcut: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// `emptyEditor`: only while pi's editor is empty (host feature `shortcut.when`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]

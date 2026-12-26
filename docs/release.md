@@ -1,6 +1,6 @@
 # Release
 
-Created 2026-10-29. Last updated 2026-12-24.
+Created 2026-10-29. Last updated 2026-12-26.
 
 ## Start a release
 
@@ -81,6 +81,7 @@ The generator reads digests from `SHA256SUMS` and sizes from the archive files.
 Each extension needs `name`, `displayName`, and `description`.
 The optional `version` defaults to the workspace version. The optional `args` defaults to `[name]`; its first item must be the name.
 The optional `tags` field holds an array of strings.
+The optional `cli` field lists shell commands that pi adds for the extension, such as `pi agents`. Each has a `name`, `flags`, or both, a `description`, an optional `usage`, and `args`, whose first item must be the extension name. See [Shell commands](https://github.com/yannelli/pi-rust/blob/main/docs/extensions/native-protocol.md#shell-commands) in pi-rust. A pi without that feature ignores the field.
 The optional `binary` defaults to `pi-rust-ext`. Set it to `pi-rust-ext-extra` for extensions that add third-party dependencies beyond the SDK. The generator sets `platforms` and rejects unknown binaries and fields.
 
 Register each extension in the matching dispatcher in `crates/pi-rust-ext/src/`: `main.rs` for the default group or `extra.rs` for the extra group. Add extra dependencies as optional dependencies under the `extra` feature in `crates/pi-rust-ext/Cargo.toml`. Run `cargo test --locked -p pi-rust-ext --bins` to check both dispatch tables against the catalog.

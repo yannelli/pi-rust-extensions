@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yannelli/pi-agent-bench
-          ref: ea670a3a94b3be3639913751303b10beed4297f7
+          ref: ed82b54f0c305f560dfc7b1f890e924520d59069
           path: pi-agent-bench
           persist-credentials: false
       # One round of every tier and suite: each scripted turn must complete. No timing gate.

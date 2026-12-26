@@ -164,6 +164,7 @@ fn build(app: App) -> Extension {
                 let items = words
                     .iter()
                     .map(|w| (*w).to_owned())
+                    .chain(ui::has_background(&host).await?.then(|| "background".to_owned()))
                     .chain(names)
                     .chain(handles)
                     .filter(|item| item.starts_with(prefix.trim()))

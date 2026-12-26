@@ -212,6 +212,41 @@ fn rejects_invalid_extensions() {
 }
 
 #[test]
+fn shell_commands_are_checked_and_kept() {
+    let catalog = |cli: Value| {
+        let mut catalog = sample_catalog();
+        catalog["extensions"][0]["cli"] = cli;
+        catalog
+    };
+    let commands = json!([
+        { "name": "todos", "usage": "[list]", "description": "Show the todos", "args": ["todo", "show"] },
+        { "flags": ["--todo"], "description": "Add a todo", "args": ["todo"] },
+    ]);
+    let index = build_index(
+        &catalog(commands.clone()),
+        "v0.1.0",
+        "0.1.0",
+        &sample_archives(),
+    )
+    .unwrap();
+    assert_eq!(index["extensions"][0]["cli"], commands);
+    for (command, expected) in [
+        (json!({}), "needs a name or flags"),
+        (json!({ "name": "Todos" }), "invalid command name"),
+        (json!({ "flags": ["-t"] }), "invalid flag"),
+        (json!({ "name": "todos" }), "description is required"),
+        (
+            json!({ "name": "todos", "description": "d", "args": ["other"] }),
+            "args must start",
+        ),
+        (json!({ "name": "todos", "command": "sh" }), "unknown field"),
+    ] {
+        let error = build_error(&catalog(json!([command])));
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
 fn validates_names_and_versions() {
     assert!(is_extension_name("todo"));
     assert!(is_extension_name("git-status2"));

@@ -56,6 +56,9 @@ pub async fn agents(app: App, args: String, ctx: CommandCtx) -> Result<()> {
             let text = crate::mentions::resume_in_background(&app, &host, id, task).await;
             return host.notify_info(text).await;
         }
+        "background" if tui && arg.is_empty() && ui::has_background(&host).await? => {
+            return ui::show_background(&host).await;
+        }
         "bg" | "background" => {
             let ids = match app.runs.find(&arg) {
                 Some(run) => vec![run.id],

@@ -31,6 +31,7 @@ For example, `pi install marketplace:todo`. You can also open `/extensions` in t
 | [`plan-mode`](extensions/plan-mode/README.md) | Codex-like read-only `/plan` mode: explore, ask structured questions, and approve a complete plan before pi edits files. |
 | [`ask-user-question`](extensions/ask-user-question/README.md) | Tabbed questionnaire tool (`ask_user_question`) for structured answers from the user. |
 | [`background-tasks`](extensions/background-tasks/README.md) | Durable background shell jobs with output and task management. |
+| [`daemon`](extensions/daemon/README.md) | Agents that keep working when the terminal closes or SSH drops: `pi agents` and `←` show them all, `pi --bg` and `/background` start them, `pi attach` opens one from any terminal, and `--daemon` keeps Paseo and ACP editor sessions running. |
 | [`timers`](extensions/timers/README.md) | `sleep`, heartbeat watchdogs, and scheduled prompts that wake the agent. |
 | [`recap`](extensions/recap/README.md) | Recaps that keep the latest state of the work in view after background runs and long work: the agent's `recap` tool, a model, or a digest from the session. A chat card and an optional widget above the editor in the TUI, and a message in Paseo, Zed, and other RPC and ACP clients. |
 | [`rewind`](extensions/rewind/README.md) | Per-turn shadow git checkpoints and conversation restoration. |

@@ -74,7 +74,18 @@ impl Host {
         let spec = ShortcutSpec {
             shortcut: key.to_owned(),
             description: Some(description.to_owned()),
+            when: None,
         };
+        self.register_shortcut_spec(spec, run).await
+    }
+
+    /// Registers a shortcut with every field of its spec. A host without the feature
+    /// `shortcut.when` ignores `when` and takes the key at all times.
+    pub async fn register_shortcut_spec<F, Fut>(&self, spec: ShortcutSpec, run: F) -> Result<()>
+    where
+        F: Fn(CommandCtx) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<()>> + Send + 'static,
+    {
         let params = serde_json::to_value(&spec)?;
         self.registry()
             .shortcuts

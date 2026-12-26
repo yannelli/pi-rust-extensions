@@ -1,0 +1,229 @@
+{
+  "usages": [
+    [
+      "daemon",
+      {
+        "panel": true
+      }
+    ],
+    [
+      "background",
+      {
+        "args": [
+          {
+            "name": "task",
+            "description": "Start a task or continue the current conversation without a task.",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "agent": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "file",
+      "title": "Background agents",
+      "location": {
+        "kind": "file",
+        "path": "ext/daemon.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "launcher": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "systemd",
+              "detach"
+            ],
+            "title": "Launcher",
+            "default": "auto"
+          },
+          "piBin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-suggest": "path"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pi executable"
+          },
+          "defaultArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "Default pi arguments",
+            "default": []
+          },
+          "detachKey": {
+            "type": "string",
+            "enum": [
+              "ctrl+a",
+              "ctrl+b",
+              "ctrl+e",
+              "ctrl+f",
+              "ctrl+g",
+              "ctrl+k",
+              "ctrl+l",
+              "ctrl+n",
+              "ctrl+o",
+              "ctrl+p",
+              "ctrl+q",
+              "ctrl+r",
+              "ctrl+s",
+              "ctrl+t",
+              "ctrl+u",
+              "ctrl+v",
+              "ctrl+w",
+              "ctrl+x",
+              "ctrl+y",
+              "ctrl+z",
+              "ctrl+\\",
+              "ctrl+]",
+              "ctrl+^",
+              "ctrl+_"
+            ],
+            "title": "Detach key",
+            "default": "ctrl+\\"
+          },
+          "sizePolicy": {
+            "type": "string",
+            "enum": [
+              "latest",
+              "smallest"
+            ],
+            "title": "Terminal size",
+            "default": "latest"
+          },
+          "idleExitMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Daemon idle minutes",
+            "description": "Exit when no clients or agents remain. Zero disables idle exit.",
+            "default": 10
+          },
+          "idleStopMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Agent idle minutes",
+            "description": "Stop idle agents without clients. Zero disables idle stop.",
+            "default": 0
+          },
+          "keepEnded": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Ended agents to keep",
+            "default": 50
+          },
+          "restart": {
+            "type": "string",
+            "enum": [
+              "never",
+              "on-failure"
+            ],
+            "title": "Restart agents",
+            "default": "never"
+          },
+          "notify": {
+            "type": "object",
+            "properties": {
+              "inPi": {
+                "type": "boolean",
+                "title": "Notify in pi",
+                "default": true
+              },
+              "terminal": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "osc",
+                  "bell",
+                  "off"
+                ],
+                "title": "Terminal notification",
+                "default": "auto"
+              },
+              "desktop": {
+                "type": "boolean",
+                "title": "Desktop notification",
+                "default": false
+              }
+            },
+            "title": "Notifications"
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Events",
+                  "description": "An empty list selects attention events.",
+                  "default": []
+                },
+                "command": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "title": "Program and arguments",
+                  "description": "The program receives the event as JSON on stdin."
+                },
+                "timeoutSecs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "title": "Timeout in seconds",
+                  "default": 10
+                }
+              },
+              "required": [
+                "command"
+              ]
+            },
+            "title": "Event hooks",
+            "default": []
+          },
+          "worktreeDir": {
+            "anyOf": [
+              {
+                "type": "string",
+                "x-suggest": "path"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Worktree directory"
+          },
+          "statusLine": {
+            "type": "boolean",
+            "title": "Show daemon status",
+            "default": true
+          },
+          "leftArrow": {
+            "type": "boolean",
+            "title": "Left arrow opens agents",
+            "default": true
+          }
+        }
+      }
+    }
+  ]
+}

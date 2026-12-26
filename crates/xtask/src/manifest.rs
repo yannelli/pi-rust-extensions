@@ -57,11 +57,11 @@ fn parse_catalog(text: &str) -> Result<Value, String> {
     Ok(catalog)
 }
 
-fn launch_args(entry: &Value, name: &str) -> Value {
-    entry
-        .get("args")
-        .cloned()
-        .unwrap_or_else(|| serde_json::json!([name]))
+/// How pi starts the extension: its arguments and its shell commands.
+fn launch(entry: &Value, name: &str) -> Value {
+    let args = entry.get("args").cloned();
+    let args = args.unwrap_or_else(|| serde_json::json!([name]));
+    serde_json::json!({ "args": args, "cli": entry.get("cli") })
 }
 
 pub fn set_catalog_versions(
@@ -78,10 +78,7 @@ pub fn set_catalog_versions(
             let old = entry["version"]
                 .as_str()
                 .unwrap_or(tag.trim_start_matches('v'));
-            prior.insert(
-                name.to_string(),
-                (old.to_string(), launch_args(entry, name)),
-            );
+            prior.insert(name.to_string(), (old.to_string(), launch(entry, name)));
         }
     }
 
@@ -90,7 +87,7 @@ pub fn set_catalog_versions(
     for entry in catalog["extensions"].as_array_mut().unwrap() {
         let name = entry["name"].as_str().ok_or("missing extension name")?;
         let selected = match prior.get(name) {
-            Some((old, args)) if !changed.contains(name) && *args == launch_args(entry, name) => {
+            Some((old, started)) if !changed.contains(name) && *started == launch(entry, name) => {
                 old
             }
             _ => &next,
@@ -147,14 +144,16 @@ mod tests {
             {"name":"todo","version":"1.0.0","description":"old"},
             {"name":"hooks","version":"1.2.0"},
             {"name":"lens","args":["lens"]},
-            {"name":"goal"}
+            {"name":"goal"},
+            {"name":"daemon","version":"1.3.0"}
         ]}"#;
         let current = r#"{"extensions":[
             {"name":"todo","version":"1.0.0","description":"new","binary":"pi-rust-ext-extra"},
             {"name":"hooks","version":"1.2.0"},
             {"name":"lens","args":["lens","--mode"]},
             {"name":"goal","args":["goal"]},
-            {"name":"new"}
+            {"name":"new"},
+            {"name":"daemon","version":"1.3.0","cli":[{"name":"agents","args":["daemon"]}]}
         ]}"#;
         let next = "1.5.0".parse().unwrap();
         let changed = BTreeSet::from(["hooks".to_string()]);
@@ -169,7 +168,10 @@ mod tests {
             .iter()
             .map(|e| e["version"].as_str().unwrap())
             .collect();
-        assert_eq!(versions, ["1.0.0", "1.5.0", "1.5.0", "1.4.0", "1.5.0"]);
+        assert_eq!(
+            versions,
+            ["1.0.0", "1.5.0", "1.5.0", "1.4.0", "1.5.0", "1.5.0"]
+        );
     }
 
     #[test]

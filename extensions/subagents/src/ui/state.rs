@@ -49,6 +49,8 @@ pub enum Effect {
         text: String,
     },
     CancelRun(String),
+    /// Close and show the background agents of the `daemon` extension.
+    Background,
     /// A setting changed in the Settings tab; the session applies it.
     SettingChanged(&'static str),
 }
@@ -70,6 +72,8 @@ pub struct Setup {
     pub advertise: bool,
     /// pi lists agents as context entries, so changes need `/reload`.
     pub context_entries: bool,
+    /// The `daemon` extension shows its background agents behind a tab of this panel.
+    pub background: bool,
     /// The config files for the Settings tab.
     pub files: crate::ui::settings::Files,
 }
@@ -227,6 +231,7 @@ impl State {
         match self.settings.key(key) {
             Outcome::None => Effect::None,
             Outcome::Close => Effect::Close,
+            Outcome::Tab(1) if self.setup.background => Effect::Background,
             Outcome::Tab(step) => {
                 self.tab = self.tab.next(step);
                 Effect::None
@@ -265,6 +270,7 @@ impl State {
                 self.filter.clear();
                 self.sync();
             }
+            Key::BackTab if self.setup.background => return Effect::Background,
             Key::Tab => self.open_runs(None),
             Key::BackTab => self.tab = Tab::Settings,
             k if k.is_cancel() => return Effect::Close,

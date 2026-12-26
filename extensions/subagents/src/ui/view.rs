@@ -121,9 +121,14 @@ fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {
     } else {
         "Runs".to_owned()
     };
+    let background = if state.setup.background {
+        format!("  {}", tab("Background", false))
+    } else {
+        String::new()
+    };
     let tabs = |agents: &str, runs: &str| {
         format!(
-            "{}  {}  {}",
+            "{}  {}  {}{background}",
             tab(agents, state.tab == Tab::Agents),
             tab(runs, state.tab == Tab::Runs),
             tab("Settings", state.tab == Tab::Settings)
@@ -289,7 +294,7 @@ fn key_hints(state: &State) -> Vec<(&'static str, &'static str)> {
             if state.runs_agent.is_some() {
                 keys.extend([("a", "all agents"), ("esc", "agents")]);
             }
-            keys.extend([("tab", "agents"), ("q", "close")]);
+            keys.extend([("tab", "settings"), ("q", "close")]);
             keys
         }
         _ if state.searching.is_some() => {

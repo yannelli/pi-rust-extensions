@@ -830,6 +830,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-daemon"
+version = "0.5.42"
+dependencies = [
+ "pi-ext-e2e",
+ "pi-ext-sdk",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "pi-ext-deferred"
 version = "0.5.42"
 dependencies = [
@@ -1176,6 +1190,7 @@ dependencies = [
  "pi-ext-compactor",
  "pi-ext-computer-use",
  "pi-ext-context-include",
+ "pi-ext-daemon",
  "pi-ext-deferred",
  "pi-ext-e2e",
  "pi-ext-goal",

@@ -74,6 +74,7 @@ pi-ext-workflows = { path = "../../extensions/workflows" }
 pi-ext-simple-goal = { path = "../../extensions/simple-goal" }
 pi-ext-timers = { path = "../../extensions/timers", optional = true }
 pi-ext-plan-mode = { path = "../../extensions/plan-mode" }
+pi-ext-daemon = { path = "../../extensions/daemon" }
 pi-ext-recap = { path = "../../extensions/recap", optional = true }
 
 [dev-dependencies]
