@@ -122,6 +122,33 @@ fn agents_outlast_the_daemon() {
 }
 
 #[test]
+fn an_unreadable_agent_list_is_kept_for_the_user() {
+    let daemon = Daemon::new(json!({}));
+    let state = daemon.path("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let saved = r#"{"version":2,"sessions":[{"id":"newer","kind":"web"}]}"#;
+    std::fs::write(state.join("sessions.json"), saved).unwrap();
+
+    let listed = daemon.run(&["agents", "--json"]);
+    let stderr = String::from_utf8_lossy(&listed.stderr);
+    assert!(!listed.status.success(), "{stderr}");
+    assert!(stderr.contains("cannot read"), "{stderr}");
+
+    // A daemon starts without the agents and moves the file instead of saving over it.
+    daemon.agents(&["new", "-d", "-n", "fresh"]);
+    daemon.wait_for("fresh", "running", live);
+    let kept: Vec<_> = std::fs::read_dir(&state)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.to_string_lossy().contains("sessions.json.bad-"))
+        .collect();
+    assert_eq!(kept.len(), 1, "{kept:?}\nlog:\n{}", daemon.log());
+    assert_eq!(std::fs::read_to_string(&kept[0]).unwrap(), saved);
+    assert!(daemon.log().contains("cannot read"), "{}", daemon.log());
+    daemon.ok(&["stop"]);
+}
+
+#[test]
 fn a_proxy_pipes_stdio_and_its_unnamed_agent_stops_when_the_client_left() {
     let daemon = Daemon::new(json!({}));
     let mut pipe = daemon.spawn_proxy(&["--daemon", "--mode", "rpc", "--model", "m"]);

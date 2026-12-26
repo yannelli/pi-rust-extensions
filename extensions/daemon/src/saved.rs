@@ -2,7 +2,7 @@
 //! agents view and `pi agents ls` read it while no daemon runs.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -14,12 +14,15 @@ struct File {
     sessions: Vec<SessionInfo>,
 }
 
-/// The saved agents, none of which run. Empty without a readable file.
-pub fn read(path: &Path) -> Vec<SessionInfo> {
-    let file: File = std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
+/// The saved agents, none of which run. Empty without a file.
+pub fn read(path: &Path) -> Result<Vec<SessionInfo>, String> {
+    let unreadable = |err: &dyn std::fmt::Display| format!("cannot read {}: {err}", path.display());
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(unreadable(&err)),
+    };
+    let file: File = serde_json::from_slice(&bytes).map_err(|err| unreadable(&err))?;
     let ended = |mut info: SessionInfo| {
         if info.state.is_live() {
             info.state = State::Lost;
@@ -31,7 +34,16 @@ pub fn read(path: &Path) -> Vec<SessionInfo> {
         info.pid = None;
         info
     };
-    file.sessions.into_iter().map(ended).collect()
+    Ok(file.sessions.into_iter().map(ended).collect())
+}
+
+/// Renames an unreadable file, so the next save doesn't replace the agents in it.
+pub fn set_aside(path: &Path) -> io::Result<PathBuf> {
+    let mut kept = path.as_os_str().to_owned();
+    kept.push(format!(".bad-{}", crate::util::now_ms()));
+    let kept = PathBuf::from(kept);
+    std::fs::rename(path, &kept)?;
+    Ok(kept)
 }
 
 pub fn write(path: &Path, sessions: Vec<SessionInfo>) -> io::Result<()> {

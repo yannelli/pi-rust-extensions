@@ -16,14 +16,14 @@ pub struct Link {
 
 impl Link {
     /// Connects to a running daemon, else reads the saved agents without starting one.
-    pub async fn open(paths: Paths) -> (Link, Vec<SessionInfo>) {
+    pub async fn open(paths: Paths) -> (Link, Result<Vec<SessionInfo>, String>) {
         let mut link = Link {
             paths,
             client: None,
             events: None,
         };
         let sessions = match Client::connect(&link.paths, NAME).await {
-            Ok(client) => link.adopt(client).await,
+            Ok(client) => Ok(link.adopt(client).await),
             Err(_) => crate::saved::read(&link.paths.registry),
         };
         (link, sessions)

@@ -46,7 +46,10 @@ impl AgentsView {
             Ok(key) if cfg!(windows) => key.label(),
             _ => "ctrl+z".into(),
         };
-        state.set_sessions(sessions);
+        match sessions {
+            Ok(sessions) => state.set_sessions(sessions),
+            Err(err) => state.tell(Tone::Bad, err),
+        }
         AgentsView {
             state,
             link,
@@ -250,9 +253,17 @@ impl View for AgentsView {
     async fn on_event(&mut self, event: Option<Event>) {
         let Some(event) = event else {
             self.link.close();
-            let saved = crate::saved::read(&self.link.paths.registry);
-            self.state.set_sessions(saved);
-            self.state.tell(Tone::Info, "The daemon stopped.");
+            match crate::saved::read(&self.link.paths.registry) {
+                Ok(saved) => {
+                    self.state.set_sessions(saved);
+                    self.state.tell(Tone::Info, "The daemon stopped.");
+                }
+                Err(err) => {
+                    self.state.set_sessions(Vec::new());
+                    self.state
+                        .tell(Tone::Bad, format!("The daemon stopped. {err}"));
+                }
+            }
             return;
         };
         let peeked = event.session.is_some() && event.session == self.state.selected;
