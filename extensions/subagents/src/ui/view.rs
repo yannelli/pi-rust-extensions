@@ -9,11 +9,16 @@ use crate::ui::draft::{Draft, FIELDS, Field};
 use crate::ui::flows::{Modal, TextThen};
 use crate::ui::form::detail_lines;
 use crate::ui::ops::Entry;
-use crate::ui::paint::{Paint, hints, short_model, window};
+use crate::ui::paint::{Paint, hint_lines, short_model, window};
 use crate::ui::state::{Focus, Level, State, Tab};
 
 /// Wide terminals show the list and the form side by side.
 const WIDE: usize = 100;
+
+/// Below this width, columns stop lining up but every line still fits.
+const MIN_WIDTH: usize = 24;
+/// The fewest rows a tab body gets on a very short terminal.
+const MIN_BODY: usize = 4;
 
 pub fn render(
     state: &State,
@@ -22,9 +27,11 @@ pub fn render(
     width: usize,
     rows: usize,
 ) -> Vec<String> {
-    let width = width.max(40);
+    let width = width.max(MIN_WIDTH);
+    let hints = hint_lines(paint, &key_hints(state), width);
     let mut lines = vec![header(state, paint, runs, width), paint.rule(width)];
-    let body = rows.saturating_sub(5).max(10);
+    // The header and its rule, then the rule, status line, and hints below the body.
+    let body = rows.saturating_sub(4 + hints.len()).max(MIN_BODY);
     match state.tab {
         Tab::Settings => {
             lines.extend(
@@ -42,14 +49,16 @@ pub fn render(
                 None => "Runs of all agents".to_owned(),
             };
             lines.push(style::bold(&scope));
-            let view = state.runs.render(&shown, width);
-            lines.extend(view.into_iter().skip(2).take(body.saturating_sub(1)));
+            let view = state
+                .runs
+                .render(&shown, paint, width, body.saturating_sub(1));
+            lines.extend(view.into_iter().take(body.saturating_sub(1)));
         }
         Tab::Agents if width >= WIDE => {
             let left = (width * 2 / 5).clamp(34, 56);
             let right = width - left - 3;
             let list = list_lines(state, paint, left, body);
-            let detail = detail_lines(state, paint, runs, right, body);
+            let detail = form_window(state, detail_lines(state, paint, runs, right, body), body);
             for i in 0..list.len().max(detail.len()).min(body) {
                 let l = style::fit(list.get(i).map_or("", String::as_str), left);
                 let r = detail.get(i).cloned().unwrap_or_default();
@@ -57,20 +66,41 @@ pub fn render(
             }
         }
         Tab::Agents => {
-            let list_rows = (body / 3).max(5);
+            // The list keeps a third of the rows; the form gets the rest less its rule.
+            let list_rows = (body / 3).max(3).min(body.saturating_sub(2));
+            let form_rows = body.saturating_sub(list_rows + 1).max(1);
             lines.extend(list_lines(state, paint, width, list_rows));
             lines.push(paint.rule(width));
-            let detail = detail_lines(state, paint, runs, width, body - list_rows);
-            lines.extend(detail.into_iter().take(body - list_rows));
+            let detail = detail_lines(state, paint, runs, width, form_rows);
+            lines.extend(form_window(state, detail, form_rows));
         }
     }
     lines.push(paint.rule(width));
     lines.push(status_line(state, paint, width));
-    lines.push(hints(paint, &key_hints(state), width));
+    lines.extend(hints);
+    lines.truncate(rows.max(MIN_BODY + 4));
     lines
         .into_iter()
         .map(|l| style::truncate(&l, width))
         .collect()
+}
+
+/// The agent form in `rows` lines, scrolled so the selected field stays in view.
+fn form_window(state: &State, detail: Vec<String>, rows: usize) -> Vec<String> {
+    if detail.len() <= rows {
+        return detail;
+    }
+    let editing = state.focus == Focus::Form
+        && state
+            .modal
+            .as_ref()
+            .is_none_or(|m| inline(Some(m)).is_some());
+    if !editing {
+        return detail.into_iter().take(rows).collect();
+    }
+    // The title is line 0 and the fields follow it.
+    let range = window(1 + state.field, detail.len(), rows);
+    detail[range].to_vec()
 }
 
 fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {

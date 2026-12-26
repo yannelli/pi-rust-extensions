@@ -81,13 +81,58 @@ impl Paint {
     }
 }
 
-/// The hint line: `key action · key action`.
-pub fn hints(paint: &Paint, pairs: &[(&str, &str)], width: usize) -> String {
-    let parts: Vec<String> = pairs
-        .iter()
-        .map(|(key, action)| format!("{} {}", paint.fg("text", key), paint.dim(action)))
-        .collect();
-    style::truncate(&format!(" {}", parts.join(&paint.dim(" · "))), width)
+/// The hint lines: whole `key action` pairs joined by ` · `, wrapped onto a second line when
+/// the row is too narrow; pairs that fit on neither line are dropped, so none is cut mid-word.
+pub fn hint_lines(paint: &Paint, pairs: &[(&str, &str)], width: usize) -> Vec<String> {
+    let mut lines: Vec<(String, usize)> = vec![(String::new(), 0)];
+    for (key, action) in pairs {
+        let plain = 1 + key.chars().count() + 1 + action.chars().count();
+        let text = format!("{} {}", paint.fg("text", key), paint.dim(action));
+        let sep = paint.dim(" ·");
+        let last = lines.last_mut().expect("one line");
+        let extra = if last.1 == 0 { plain } else { plain + 2 };
+        if last.1 + extra <= width {
+            if last.1 > 0 {
+                last.0.push_str(&sep);
+            }
+            last.0.push(' ');
+            last.0.push_str(&text);
+            last.1 += extra;
+        } else if lines.len() < 2 && plain <= width {
+            lines.push((format!(" {text}"), plain));
+        }
+    }
+    lines.into_iter().map(|(line, _)| line).collect()
+}
+
+/// `rows` lines of `lines` around `focus`, and a `(n/total)` line when some are hidden. `pin`
+/// returns, for a line, the heading line it sits under, which stays on top of the window.
+pub fn window_lines(
+    paint: &Paint,
+    lines: &[String],
+    focus: usize,
+    rows: usize,
+    counter: (usize, usize),
+    pin: impl Fn(usize) -> Option<usize>,
+) -> Vec<String> {
+    let rows = rows.max(1);
+    if lines.len() <= rows {
+        return lines.to_vec();
+    }
+    // One row goes to the counter.
+    let body = rows.saturating_sub(1).max(1);
+    let range = window(focus.min(lines.len() - 1), lines.len(), body);
+    let mut out: Vec<String> = lines[range.clone()].to_vec();
+    // The window opens inside a group: its heading replaces the first line, unless that line
+    // is the last of the group or the selection.
+    if let Some(heading) = pin(range.start).filter(|h| *h < range.start)
+        && pin(range.start + 1) == Some(heading)
+        && focus > range.start
+    {
+        out[0] = lines[heading].clone();
+    }
+    out.push(paint.muted(&format!("  ({}/{})", counter.0, counter.1)));
+    out
 }
 
 /// Word wrap of plain text to `width` columns.

@@ -72,11 +72,13 @@ impl Screen {
         })
     }
 
+    /// The panel's rows: the terminal less what pi keeps around a panel (the footer lines and
+    /// the top row of fullscreen mode), as in `/deferred`.
     fn rows(&self) -> usize {
         self.panel
             .height()
-            .map_or(32, |h| h.saturating_sub(6))
-            .max(16)
+            .map_or(32, |h| h.saturating_sub(HOST_ROWS))
+            .max(8)
     }
 
     /// The next key; `None` after a resize, a tick, or the panel closing.
@@ -146,6 +148,8 @@ fn ordered(app: &App) -> Vec<Run> {
     runs.reverse();
     runs
 }
+
+const HOST_ROWS: usize = 3;
 
 pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
     let _ = app.agents(&host);

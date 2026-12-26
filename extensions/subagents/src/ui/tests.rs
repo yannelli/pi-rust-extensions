@@ -77,6 +77,12 @@ pub fn state(f: &Fixture) -> State {
     })
 }
 
+fn keys_with(state: &mut State, keys: &[Key], runs: &[crate::runs::Run]) {
+    for key in keys {
+        state.key(key, runs);
+    }
+}
+
 pub fn keys(state: &mut State, keys: &[Key]) -> Effect {
     let mut last = Effect::None;
     for key in keys {
@@ -442,4 +448,147 @@ fn search_filters_the_list() {
     );
     keys(&mut s, &[Key::Escape]);
     assert_eq!(s.visible().len(), 6);
+}
+
+/// Every row the panel draws fits the screen, and the selected setting is on screen at each
+/// step through the Settings tab, at phone and desktop sizes.
+#[test]
+fn settings_keep_the_selection_on_screen_at_every_size() {
+    let f = fixture();
+    let mut s = state(&f);
+    s.tab = Tab::Settings;
+    let paint = Paint::default();
+    let total = s.settings.visible().len();
+    for (width, rows) in [(56, 37), (40, 20), (80, 24), (140, 50), (30, 12)] {
+        s.settings.row = 0;
+        for step in 0..total {
+            let lines = view::render(&s, &paint, &[], width, rows);
+            assert!(
+                lines.len() <= rows,
+                "{width}x{rows} step {step}: {} lines",
+                lines.len()
+            );
+            assert!(
+                lines.iter().all(|l| style::visible_width(l) <= width),
+                "{width}x{rows} step {step}: {lines:?}"
+            );
+            let plain: Vec<String> = lines.iter().map(|l| style::strip(l)).collect();
+            let label = s.settings.selected().unwrap().label;
+            let selected = plain
+                .iter()
+                .any(|l| l.starts_with("❯") && l.contains(&label[..label.len().min(8)]));
+            assert!(
+                selected,
+                "{width}x{rows} step {step} ({label}) not on screen:\n{}",
+                plain.join("\n")
+            );
+            if rows < 40 {
+                assert!(
+                    plain
+                        .iter()
+                        .any(|l| l.trim() == format!("({}/{total})", step + 1)),
+                    "{width}x{rows} step {step}: no position line:\n{}",
+                    plain.join("\n")
+                );
+            }
+            assert!(
+                !plain.iter().any(|l| l.contains('`')),
+                "no raw backticks: {plain:?}"
+            );
+            let headings = [
+                "Features",
+                "Display",
+                "Limits",
+                "Agents and models",
+                "Packages",
+                "Advanced",
+            ];
+            for pair in plain.windows(2) {
+                assert!(
+                    !(headings.contains(&pair[0].trim()) && headings.contains(&pair[1].trim())),
+                    "{width}x{rows} step {step}: a heading without rows:\n{}",
+                    plain.join("\n")
+                );
+            }
+            assert!(
+                !plain
+                    .iter()
+                    .any(|l| l.ends_with('…') && l.contains("select")),
+                "hints are cut: {plain:?}"
+            );
+            keys(&mut s, &[Key::Down]);
+        }
+    }
+}
+
+#[test]
+fn runs_list_scrolls_and_detail_pages_by_the_screen() {
+    let f = fixture();
+    let mut s = state(&f);
+    s.tab = Tab::Runs;
+    let paint = Paint::default();
+    let runs: Vec<crate::runs::Run> = (0..40)
+        .map(|i| {
+            let mut run =
+                crate::runs::Run::new(&format!("sa{i:02}"), "explore", &format!("Task {i}"), true);
+            run.progress.final_text = Some(
+                (0..100)
+                    .map(|n| format!("line {n}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+            run
+        })
+        .collect();
+    for _ in 0..30 {
+        keys_with(&mut s, &[Key::Down], &runs);
+    }
+    let lines = view::render(&s, &paint, &runs, 56, 24);
+    let plain: Vec<String> = lines.iter().map(|l| style::strip(l)).collect();
+    assert!(lines.len() <= 24, "{}", lines.len());
+    assert!(
+        plain
+            .iter()
+            .any(|l| l.starts_with("❯") && l.contains("sa30")),
+        "{}",
+        plain.join("\n")
+    );
+    assert!(
+        plain.iter().any(|l| l.trim() == "(31/40)"),
+        "{}",
+        plain.join("\n")
+    );
+    keys_with(&mut s, &[Key::Enter], &runs);
+    let first = view::render(&s, &paint, &runs, 56, 24);
+    assert!(first.len() <= 24, "{}", first.len());
+    keys_with(&mut s, &[Key::PageDown], &runs);
+    let paged: Vec<String> = view::render(&s, &paint, &runs, 56, 24)
+        .iter()
+        .map(|l| style::strip(l))
+        .collect();
+    let position = paged
+        .iter()
+        .find(|l| l.trim_start().starts_with("lines "))
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        !position.trim_start().starts_with("lines 1-"),
+        "page down moves a screen: {}",
+        paged.join("\n")
+    );
+    for _ in 0..50 {
+        keys_with(&mut s, &[Key::PageDown], &runs);
+    }
+    let end: Vec<String> = view::render(&s, &paint, &runs, 56, 24)
+        .iter()
+        .map(|l| style::strip(l))
+        .collect();
+    let total = crate::render::detail_lines(&runs[30]).len();
+    assert!(
+        end.iter()
+            .any(|l| l.trim_end().ends_with(&format!("of {total}"))
+                && l.contains(&format!("-{total} "))),
+        "the last page reaches the end: {}",
+        end.join("\n")
+    );
 }

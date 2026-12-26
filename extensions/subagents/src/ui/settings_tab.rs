@@ -5,7 +5,7 @@
 use pi_ext_sdk::{Key, style};
 
 use crate::ui::line::LineEdit;
-use crate::ui::paint::{Paint, window};
+use crate::ui::paint::{Paint, window_lines};
 use crate::ui::settings::{self, Files, Kind, SETTINGS, Scope, Setting};
 
 #[derive(Debug, Clone)]
@@ -235,63 +235,82 @@ impl SettingsView {
             lines.push(paint.muted("  No setting matches."));
             return lines;
         }
-        let help_rows = 4;
-        let list_rows = rows.saturating_sub(lines.len() + help_rows).max(4);
+        let detail = self.detail_lines(paint, width);
+        // The list gets what the scope line, the search line, the rule, and the detail leave.
+        let list_rows = rows.saturating_sub(lines.len() + 1 + detail.len()).max(3);
         // Labels have at most 21 columns; narrow screens give them half the row.
         let label_width = 22.min(width / 2);
-        let mut shown: Vec<String> = Vec::new();
+        let mut list: Vec<String> = Vec::new();
+        let mut heading_of: Vec<Option<usize>> = Vec::new();
+        let mut heading = None;
+        let mut focus = 0;
         let mut group = None;
-        let range = window(self.row, visible.len(), list_rows.saturating_sub(2));
-        for (i, setting) in visible
-            .iter()
-            .enumerate()
-            .skip(range.start)
-            .take(range.len())
-        {
+        for (i, setting) in visible.iter().enumerate() {
             if group != Some(setting.group) {
                 group = Some(setting.group);
-                shown.push(style::bold(&paint.accent(setting.group.label())));
+                heading = Some(list.len());
+                heading_of.push(heading);
+                list.push(style::bold(&paint.accent(setting.group.label())));
             }
             let selected = i == self.row;
+            if selected {
+                focus = list.len();
+            }
             let value = match (&self.editing, selected) {
                 (Some(edit), true) => edit.render(width.saturating_sub(label_width + 6)),
                 _ => self.value_text(setting, paint),
             };
             let text = format!("{}  {value}", style::fit(setting.label, label_width));
-            shown.push(style::truncate(&paint.row(&text, selected, width), width));
+            heading_of.push(heading);
+            list.push(style::truncate(&paint.row(&text, selected, width), width));
         }
-        lines.extend(shown.into_iter().take(list_rows));
+        let counter = (self.row.min(visible.len() - 1) + 1, visible.len());
+        lines.extend(window_lines(
+            paint,
+            &list,
+            focus,
+            list_rows,
+            counter,
+            |at| heading_of.get(at).copied().flatten(),
+        ));
         lines.push(paint.rule(width));
-        if let Some(setting) = self.selected() {
-            let kind = match setting.kind {
-                Kind::Bool => "on or off".to_owned(),
-                Kind::Choice(options) => options.join(" | "),
-                Kind::Number { min, max } => format!("{min} to {max}"),
-                Kind::List => "comma-separated".to_owned(),
-            };
-            let default = if setting.default.is_empty() {
-                "none"
-            } else {
-                setting.default
-            };
-            lines.push(format!(
-                "{} {}",
-                style::bold(setting.label),
-                paint.muted(&format!("`{}` · {kind} · default {default}", setting.key))
-            ));
-            lines.extend(
-                crate::ui::paint::wrap(setting.help, width.saturating_sub(2))
-                    .into_iter()
-                    .take(2)
-                    .map(|l| format!(" {l}")),
-            );
-        }
+        lines.extend(detail);
         lines
             .into_iter()
             .map(|l| style::truncate(&l, width))
             .collect()
     }
 
+    /// The selected setting: its name, values, and default, then its help in at most two lines.
+    fn detail_lines(&self, paint: &Paint, width: usize) -> Vec<String> {
+        let Some(setting) = self.selected() else {
+            return Vec::new();
+        };
+        let kind = match setting.kind {
+            Kind::Bool => "on or off".to_owned(),
+            Kind::Choice(options) => options.join(" | "),
+            Kind::Number { min, max } => format!("{min} to {max}"),
+            Kind::List => "comma-separated".to_owned(),
+        };
+        let default = if setting.default.is_empty() {
+            "none"
+        } else {
+            setting.default
+        };
+        let mut lines = vec![format!(
+            "{} {}",
+            style::bold(setting.label),
+            paint.muted(&format!("· {} · default {default}", setting.key))
+        )];
+        lines.push(paint.muted(&format!(" {kind}")));
+        let mut help = crate::ui::paint::wrap(setting.help, width.saturating_sub(3));
+        if help.len() > 2 {
+            help.truncate(2);
+            help[1].push('…');
+        }
+        lines.extend(help.into_iter().map(|l| format!(" {l}")));
+        lines
+    }
     fn value_text(&self, setting: &Setting, paint: &Paint) -> String {
         let shown = self.files.shown(setting);
         let (_, scope) = self.files.effective(setting);
@@ -334,13 +353,13 @@ impl SettingsView {
         }
         vec![
             ("↑↓", "select"),
-            ("enter/space", "toggle or edit"),
+            ("enter", "toggle"),
             ("←→", "change"),
             ("e", "type"),
             ("x", "reset"),
             ("g", "scope"),
             ("/", "search"),
-            ("tab", "agents"),
+            ("tab", "next tab"),
             ("q", "close"),
         ]
     }
@@ -450,7 +469,7 @@ mod tests {
         assert!(
             plain
                 .iter()
-                .any(|l| l.contains("`worktrees` · on or off · default true")),
+                .any(|l| l.contains("Worktrees · worktrees · default true")),
             "{plain:?}"
         );
         v.key(&Key::Escape);
