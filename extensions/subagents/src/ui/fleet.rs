@@ -185,6 +185,9 @@ impl Fleet {
             )];
             parts.push(first_line(&run.task, 40));
             parts.push(status::activity(run));
+            if let Some(todo) = run.todo() {
+                parts.push(format!("☑ {}/{}", todo.done, todo.total));
+            }
             let tokens = run.total_usage().tokens();
             if tokens > 0 {
                 parts.push(format!("{} tok", format_tokens(tokens)));
@@ -223,6 +226,15 @@ async fn fullscreen(host: &Host) -> bool {
 
 /// Opens the focused fleet until it closes; actions on a run happen in place.
 pub async fn open(app: App, host: Host) -> Result<()> {
+    if !crate::app::is_tui(&host) {
+        let runs = app.runs.all();
+        let text = if runs.is_empty() {
+            "No subagent runs.".to_owned()
+        } else {
+            crate::render::progress_text(&runs)
+        };
+        return host.notify_info(text).await;
+    }
     let mouse = !fullscreen(&host).await;
     if mouse {
         let _ = host.write_terminal(MOUSE_ON, false).await;

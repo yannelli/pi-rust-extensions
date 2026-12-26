@@ -112,6 +112,15 @@ pub fn runs_notice(
         if let Some(cost) = usage["cost"].as_f64().filter(|c| *c > 0.0) {
             stats.push(format!("${cost:.2}"));
         }
+        if let Some(todo) = run["todo"].as_object() {
+            let (done, total) = (
+                todo.get("done").and_then(Value::as_u64),
+                todo.get("total").and_then(Value::as_u64),
+            );
+            if let (Some(done), Some(total)) = (done, total) {
+                stats.push(format!("☑ {done}/{total}"));
+            }
+        }
         let mut body = Vec::new();
         if let Some(branch) = run["worktree"]["branch"].as_str() {
             body.push(paint(theme, "muted", &format!("branch {branch}")));

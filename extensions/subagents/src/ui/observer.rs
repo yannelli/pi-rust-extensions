@@ -325,6 +325,16 @@ impl Observer {
         if !run.progress.children.is_empty() {
             header.push(format!("{} children", run.progress.children.len()));
         }
+        if let Some(todo) = run.todo() {
+            let current = todo
+                .current
+                .map(|c| format!(" {}", crate::runs::first_line(&c, 30)))
+                .unwrap_or_default();
+            header.push(format!("☑ {}/{}{current}", todo.done, todo.total));
+        }
+        if let Some(id) = run.todo_id {
+            header.push(format!("Todo Tree #{id}"));
+        }
         header.push(format_duration(run.elapsed()));
         header.push(if run.background {
             "bg".into()
@@ -409,8 +419,12 @@ fn overlay(full: bool) -> Value {
 
 /// Opens the observer on `run_id` until it closes.
 pub async fn open(app: App, host: Host, run_id: String) -> Result<()> {
-    if !host.has_ui() {
-        return Ok(());
+    if !crate::app::is_tui(&host) {
+        let result = crate::actions::status(&app, Some(&run_id));
+        let text = serde_json::to_value(&result)
+            .ok()
+            .and_then(|v| v["content"][0]["text"].as_str().map(str::to_owned));
+        return host.notify_info(text.unwrap_or_default()).await;
     }
     let theme = app.theme(&host).await;
     let mut observer = Observer::new(app.config(&host).markdown);

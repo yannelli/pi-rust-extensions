@@ -14,12 +14,16 @@ pub const LINGER: Duration = Duration::from_secs(5);
 /// A widget shows at most 10 lines.
 const MAX_RUN_LINES: usize = 8;
 
+#[derive(Debug, Clone, Copy)]
 pub struct Options {
     pub mode: WidgetMode,
     pub show_cost: bool,
     pub show_model: bool,
     pub frame: usize,
     pub width: usize,
+    /// For clients without a TUI: no spinner frames or clocks, so the lines change only when
+    /// the work does, and no header hints for keys those clients do not have.
+    pub text: bool,
 }
 
 /// The theme token of a status.
@@ -153,21 +157,34 @@ pub fn lines(
         let cost: f64 = visible.iter().map(|r| r.total_usage().cost).sum();
         head.push(format!("${cost:.2}"));
     }
-    head.push("alt+a fleet · /agents".into());
+    if !options.text {
+        head.push("alt+a fleet · /agents".into());
+    }
     let mut out = vec![style::truncate(
         &paint(theme, "muted", &head.join(" · ")),
         options.width,
     )];
     let shown_runs = visible.len().min(MAX_RUN_LINES);
     for run in &visible[..shown_runs] {
+        let frame_icon = if options.text && run.status == Status::Running {
+            "◐".to_owned()
+        } else {
+            icon(run.status, options.frame, theme)
+        };
         let mut parts = vec![format!(
             "{} {} {}",
-            icon(run.status, options.frame, theme),
+            frame_icon,
             badge(&run.agent, run.color.as_deref(), theme),
             paint(theme, "muted", &format!("@{}", run.handle))
         )];
         parts.push(first_line(&run.task, 48));
         parts.push(activity(run));
+        if let Some(todo) = run.todo() {
+            parts.push(format!("☑ {}/{}", todo.done, todo.total));
+        }
+        if let Some(id) = run.todo_id {
+            parts.push(format!("#{id}"));
+        }
         let tokens = run.total_usage().tokens();
         if tokens > 0 {
             parts.push(format!("{} tok", format_tokens(tokens)));
@@ -190,7 +207,9 @@ pub fn lines(
         if !run.background {
             parts.push("fg".into());
         }
-        parts.push(format_duration(run.elapsed()));
+        if !options.text {
+            parts.push(format_duration(run.elapsed()));
+        }
         out.push(style::truncate(&parts.join(" · "), options.width));
     }
     if visible.len() > shown_runs {
@@ -240,6 +259,7 @@ mod tests {
             show_model: true,
             frame: 1,
             width: 200,
+            text: false,
         };
         let windows = |_: &str| Some(200_000);
         let lines: Vec<String> = lines(
@@ -271,8 +291,30 @@ mod tests {
             show_model: false,
             frame: 0,
             width: 80,
+            text: false,
         };
         assert!(lines_of(&[run("1", Status::Running, true)], &off).is_empty());
+        let text = Options {
+            mode: WidgetMode::All,
+            text: true,
+            ..off
+        };
+        let one = lines_of(
+            &[run("1", Status::Running, true)],
+            &Options { frame: 1, ..text },
+        );
+        let two = lines_of(
+            &[run("1", Status::Running, true)],
+            &Options { frame: 2, ..text },
+        );
+        assert_eq!(
+            one, two,
+            "text clients get the same lines until the work changes"
+        );
+        assert!(
+            !one[0].contains("alt+a") && one[1].starts_with("◐ explore"),
+            "{one:?}"
+        );
     }
 
     fn lines_of(runs: &[Run], options: &Options) -> Vec<String> {

@@ -18,6 +18,7 @@ pub const WIDGET: &str = "subagents";
 pub const FLEET_WIDGET: &str = "subagents-fleet";
 const MODELS_TTL: Duration = Duration::from_secs(30);
 const TICK: Duration = Duration::from_millis(400);
+const TEXT_TICK: Duration = Duration::from_secs(2);
 
 type CachedModels = (Instant, Vec<Available>);
 type Notice = (Instant, Vec<Run>, &'static str);
@@ -43,11 +44,23 @@ pub struct App {
     widget_shown: Arc<AtomicBool>,
     fleet_shown: Arc<AtomicBool>,
     frame: Arc<AtomicUsize>,
+    /// The widget lines last sent, so clients without a TUI get an update only on a change.
+    sent: Arc<Mutex<Vec<String>>>,
     warned_untrusted: Arc<AtomicBool>,
     pub theme: Arc<Mutex<Option<pi_ext_sdk::Theme>>>,
     flag_done: Arc<AtomicBool>,
     /// Finished detached calls of the session whose notice is not sent yet.
     detached_waiting: Arc<AtomicUsize>,
+}
+
+/// Whether pi draws its terminal UI. RPC and ACP clients (Paseo, Zed) have a UI for dialogs and
+/// notices but no panels, overlays, or animation, so they get text and steady widgets.
+pub fn is_tui(host: &Host) -> bool {
+    let mode = host
+        .snapshot()
+        .and_then(|s| s.mode.clone())
+        .or_else(|| host.init().map(|i| i.mode));
+    host.has_ui() && mode.as_deref().is_none_or(|m| m == "tui")
 }
 
 /// `isProjectTrusted` from the ctx snapshot; `false` when pi does not send it.
@@ -276,12 +289,13 @@ impl App {
         let host = host.clone();
         tokio::spawn(async move {
             let _ = app.available_models(&host).await;
+            let tick = if is_tui(&host) { TICK } else { TEXT_TICK };
             loop {
                 let shown = app.draw_widget(&host).await;
                 if !shown {
                     break;
                 }
-                tokio::time::sleep(TICK).await;
+                tokio::time::sleep(tick).await;
             }
             app.widget_ticking.store(false, Ordering::SeqCst);
             if app.runs.all().iter().any(|r| r.status.is_active()) {
@@ -294,7 +308,12 @@ impl App {
     /// to show.
     pub async fn draw_widget(&self, host: &Host) -> bool {
         let config = self.config(host);
-        let theme = self.theme(host).await;
+        let tui = is_tui(host);
+        let theme = if tui {
+            self.theme(host).await
+        } else {
+            pi_ext_sdk::Theme::default()
+        };
         let frame = self.frame.fetch_add(1, Ordering::Relaxed);
         let runs = self.runs.all();
         let width = host
@@ -306,20 +325,33 @@ impl App {
             show_model: config.show_model,
             frame,
             width,
+            text: !tui,
         };
         let windows = |reference: &str| self.context_window(reference);
         let lines = crate::ui::status::lines(&runs, &options, &theme, &windows);
         let shown = !lines.is_empty();
         if shown {
             self.widget_shown.store(true, Ordering::SeqCst);
-            let _ = host.set_widget(WIDGET, lines, Placement::AboveEditor).await;
+            let send = {
+                let mut sent = self.sent.lock().unwrap_or_else(|e| e.into_inner());
+                let send = tui || *sent != lines;
+                if send {
+                    sent.clone_from(&lines);
+                }
+                send
+            };
+            if send {
+                let _ = host.set_widget(WIDGET, lines, Placement::AboveEditor).await;
+            }
         } else if self.widget_shown.swap(false, Ordering::SeqCst) {
+            self.sent.lock().unwrap_or_else(|e| e.into_inner()).clear();
             let _ = host.clear_widget(WIDGET).await;
         }
         let fleet_width = host
             .surface_width(&format!("widget:{FLEET_WIDGET}"))
             .unwrap_or(width);
-        let fleet = if config.fleet {
+        // The fleet is for keyboard and mouse; clients without a TUI have the status widget.
+        let fleet = if config.fleet && tui {
             crate::ui::fleet::roster_line(
                 &runs,
                 None,
