@@ -133,7 +133,7 @@ impl State {
         if self.runs.detail.is_none() {
             match key {
                 Key::Tab | Key::BackTab => {
-                    self.tab = Tab::Agents;
+                    self.tab = self.tab.next(if *key == Key::Tab { 1 } else { -1 });
                     return Effect::None;
                 }
                 Key::Char('a') if self.runs_agent.is_some() => {

@@ -20,6 +20,7 @@ pub mod ops;
 pub mod paint;
 pub mod picker;
 pub mod settings;
+pub mod settings_tab;
 pub mod state;
 pub mod status;
 pub mod view;
@@ -37,6 +38,7 @@ mod tests;
 pub enum Start {
     Agents(Option<String>),
     Runs,
+    Settings,
 }
 
 /// The open panel, its size, and the lines it shows.
@@ -153,11 +155,17 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
         tools: tools(&host).await,
         advertise: app.config(&host).advertise,
         context_entries: crate::context::host_supports(&host),
+        files: settings::Files::load(
+            &host.agent_dir(),
+            &host.project_dir(),
+            crate::app::project_trusted(&host),
+        ),
     };
     let paint = Paint::load(&host).await;
     let mut state = State::new(setup);
     match start {
         Start::Runs => state.open_runs(None),
+        Start::Settings => state.tab = state::Tab::Settings,
         Start::Agents(Some(name)) => {
             state.reload(&name);
             if state.selected().is_some_and(|e| e.def.name == name) {
@@ -193,6 +201,7 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
             Effect::CancelRun(id) => {
                 app.runs.cancel(&id);
             }
+            Effect::SettingChanged(key) => settings::apply(&app, &host, key).await,
             Effect::EditPrompt { title, text } => {
                 let edited = host.editor(&title, Some(&text)).await?;
                 state.prompt_edited(edited);

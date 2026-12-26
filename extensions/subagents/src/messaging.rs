@@ -199,17 +199,14 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
     }
 }
 
-/// Registers `agent_message` and delivers this process's mail until shutdown. A letter's file
-/// is removed only after pi accepted the message, so mail survives a failed send or a reload.
+/// Registers `agent_message` (with `messaging` on) and delivers this process's mail until
+/// shutdown. Delivery runs either way, because steering and the wrap-up warning use the
+/// mailbox too. A letter's file is removed only after pi accepted the message, so mail
+/// survives a failed send or a reload.
 pub async fn serve(app: App, host: Host) -> Result<()> {
-    if !app.config(&host).messaging {
-        return Ok(());
+    if app.config(&host).messaging {
+        register(&app, &host).await?;
     }
-    let tool_app = app.clone();
-    host.register_tool(spec(), move |params: Params, ctx: ToolCtx| {
-        execute(tool_app.clone(), params, ctx)
-    })
-    .await?;
     let root = mailbox_root(&host.agent_dir());
     tokio::spawn(async move {
         let mut current: Option<String> = None;
@@ -228,6 +225,14 @@ pub async fn serve(app: App, host: Host) -> Result<()> {
         }
     });
     Ok(())
+}
+
+pub async fn register(app: &App, host: &Host) -> Result<()> {
+    let tool_app = app.clone();
+    host.register_tool(spec(), move |params: Params, ctx: ToolCtx| {
+        execute(tool_app.clone(), params, ctx)
+    })
+    .await
 }
 
 async fn deliver(host: &Host, root: &Path, address: &str) {

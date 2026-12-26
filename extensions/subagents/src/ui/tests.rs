@@ -73,6 +73,7 @@ pub fn state(f: &Fixture) -> State {
         tools: tools.map(|t| Item::new(t, "")).to_vec(),
         advertise: true,
         context_entries: false,
+        files: crate::ui::settings::Files::default(),
     })
 }
 
@@ -396,7 +397,29 @@ fn prompt_file_and_runs_tab() {
     keys(&mut s, &[Key::Char('a')]);
     assert!(screen(&s, 140).contains("Runs of all agents"));
     keys(&mut s, &[Key::Tab]);
+    assert_eq!(s.tab, Tab::Settings, "tab goes Agents, Runs, Settings");
+    for width in [40, 140] {
+        let rendered =
+            crate::ui::view::render(&s, &crate::ui::paint::Paint::default(), &[], width, 30);
+        assert!(rendered.len() <= 30, "{width}: {} lines", rendered.len());
+        assert!(
+            rendered
+                .iter()
+                .all(|l| pi_ext_sdk::style::visible_width(l) <= width),
+            "{width}: {rendered:?}"
+        );
+    }
+    let settings = screen(&s, 140);
+    assert!(
+        settings.contains("[Settings]")
+            && settings.contains("Features")
+            && settings.contains("Workflows"),
+        "{settings}"
+    );
+    keys(&mut s, &[Key::Tab]);
     assert_eq!(s.tab, Tab::Agents);
+    keys(&mut s, &[Key::BackTab]);
+    assert_eq!(s.tab, Tab::Settings);
     assert_eq!(keys(&mut s, &[Key::Char('q')]), Effect::Close);
 }
 
