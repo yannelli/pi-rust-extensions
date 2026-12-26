@@ -1,0 +1,1067 @@
+{
+  "usages": [
+    [
+      "deferred",
+      {
+        "subcommands": [
+          {
+            "name": "status",
+            "description": "Sources, rules, and what the last prompt deferred"
+          },
+          {
+            "name": "reload",
+            "description": "Read the config again"
+          },
+          {
+            "name": "reset",
+            "description": "Forget the tools the model loaded"
+          },
+          {
+            "name": "set",
+            "description": "Write one rule",
+            "args": [
+              {
+                "name": "kind",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "tools"
+                  },
+                  {
+                    "value": "skills"
+                  },
+                  {
+                    "value": "context"
+                  },
+                  {
+                    "value": "sections"
+                  }
+                ]
+              },
+              {
+                "name": "pattern",
+                "description": "A name or path; * and ? match",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "mode",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "on",
+                    "description": "Loaded as usual"
+                  },
+                  {
+                    "value": "names",
+                    "description": "Listed by name; deferred_search loads it"
+                  },
+                  {
+                    "value": "deferred",
+                    "description": "Not listed; deferred_search finds and loads it"
+                  },
+                  {
+                    "value": "user",
+                    "description": "Skills only: out of the prompt and search; /skill:name still runs"
+                  },
+                  {
+                    "value": "off",
+                    "description": "Not in the prompt, not searchable, and blocked"
+                  }
+                ]
+              }
+            ],
+            "options": [
+              {
+                "name": "--project",
+                "description": "Write the project settings.json",
+                "group": "scope"
+              },
+              {
+                "name": "--repo",
+                "description": "Write the rules of a repository; without a name, the cwd's repo",
+                "value": {
+                  "name": "owner/name",
+                  "type": "string",
+                  "required": false
+                },
+                "group": "scope"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "unset",
+            "description": "Remove one rule",
+            "args": [
+              {
+                "name": "kind",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "tools"
+                  },
+                  {
+                    "value": "skills"
+                  },
+                  {
+                    "value": "context"
+                  },
+                  {
+                    "value": "sections"
+                  }
+                ]
+              },
+              {
+                "name": "pattern",
+                "description": "A name or path; * and ? match",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--project",
+                "description": "Write the project settings.json",
+                "group": "scope"
+              },
+              {
+                "name": "--repo",
+                "description": "Write the rules of a repository; without a name, the cwd's repo",
+                "value": {
+                  "name": "owner/name",
+                  "type": "string",
+                  "required": false
+                },
+                "group": "scope"
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "setting",
+      "title": "deferred setting",
+      "description": "The deferred key of settings.json. /deferred set writes here. The project copy applies in a trusted project.",
+      "location": {
+        "kind": "setting",
+        "key": "deferred"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "tools",
+            "description": "Tool name patterns, such as mcp__github__*. The last match wins.",
+            "examples": [
+              {
+                "mcp__*": "names",
+                "web_fetch": "off"
+              }
+            ]
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "user",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Skills only: out of the prompt and search; /skill:name still runs",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled",
+                    "manual",
+                    "user-only"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "skills",
+            "description": "Skill name patterns. The last match wins.",
+            "examples": [
+              {
+                "*": "names",
+                "commit": "on"
+              }
+            ]
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "context",
+            "description": "Context file paths. A pattern without / or ~ at the start matches the end of a path.",
+            "examples": [
+              {
+                "docs/AGENTS.md": "deferred"
+              }
+            ]
+          },
+          "sections": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "sections",
+            "description": "Prompt sections other extensions add, such as mcp_servers.",
+            "examples": [
+              {
+                "mcp_servers": "names"
+              }
+            ]
+          },
+          "auto": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Percent of the context window; 0 turns it off"
+              },
+              {
+                "type": "boolean",
+                "description": "true is 10, false turns it off"
+              }
+            ],
+            "title": "Auto names",
+            "description": "Extension and MCP tools without a rule load as names when their schemas pass this percent of the context window.",
+            "default": 10.0
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "title": "Search results",
+            "description": "Default max_results of deferred_search.",
+            "default": 5
+          },
+          "repos": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "tools": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "tools",
+                  "description": "Tool name patterns, such as mcp__github__*. The last match wins.",
+                  "examples": [
+                    {
+                      "mcp__*": "names",
+                      "web_fetch": "off"
+                    }
+                  ]
+                },
+                "skills": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "user",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Skills only: out of the prompt and search; /skill:name still runs",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled",
+                          "manual",
+                          "user-only"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "skills",
+                  "description": "Skill name patterns. The last match wins.",
+                  "examples": [
+                    {
+                      "*": "names",
+                      "commit": "on"
+                    }
+                  ]
+                },
+                "context": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "context",
+                  "description": "Context file paths. A pattern without / or ~ at the start matches the end of a path.",
+                  "examples": [
+                    {
+                      "docs/AGENTS.md": "deferred"
+                    }
+                  ]
+                },
+                "sections": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "sections",
+                  "description": "Prompt sections other extensions add, such as mcp_servers.",
+                  "examples": [
+                    {
+                      "mcp_servers": "names"
+                    }
+                  ]
+                },
+                "auto": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Percent of the context window; 0 turns it off"
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "true is 10, false turns it off"
+                    }
+                  ],
+                  "title": "Auto names",
+                  "description": "Extension and MCP tools without a rule load as names when their schemas pass this percent of the context window.",
+                  "default": 10.0
+                },
+                "maxResults": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "title": "Search results",
+                  "description": "Default max_results of deferred_search.",
+                  "default": 5
+                }
+              }
+            },
+            "title": "Repository rules",
+            "description": "owner/name (with * and ?) to a block that applies in checkouts of that GitHub repository.",
+            "examples": [
+              {
+                "yannelli/pi-rust": {
+                  "tools": {
+                    "mcp__github__delete_repo": "off"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "reload": "/deferred reload"
+    },
+    {
+      "id": "file",
+      "title": "deferred.json",
+      "description": "Applies before the setting. The project file applies in a trusted project; repos there are ignored.",
+      "location": {
+        "kind": "file",
+        "path": "ext/deferred.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "tools",
+            "description": "Tool name patterns, such as mcp__github__*. The last match wins.",
+            "examples": [
+              {
+                "mcp__*": "names",
+                "web_fetch": "off"
+              }
+            ]
+          },
+          "skills": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "user",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Skills only: out of the prompt and search; /skill:name still runs",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled",
+                    "manual",
+                    "user-only"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "skills",
+            "description": "Skill name patterns. The last match wins.",
+            "examples": [
+              {
+                "*": "names",
+                "commit": "on"
+              }
+            ]
+          },
+          "context": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "context",
+            "description": "Context file paths. A pattern without / or ~ at the start matches the end of a path.",
+            "examples": [
+              {
+                "docs/AGENTS.md": "deferred"
+              }
+            ]
+          },
+          "sections": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "on",
+                    "names",
+                    "deferred",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Loaded as usual",
+                    "Listed by name; deferred_search loads it",
+                    "Not listed; deferred_search finds and loads it",
+                    "Not in the prompt, not searchable, and blocked"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "load",
+                    "eager",
+                    "name",
+                    "name-only",
+                    "defer",
+                    "search",
+                    "disable",
+                    "disabled"
+                  ],
+                  "title": "Alias",
+                  "description": "Old names of the modes",
+                  "deprecated": true
+                }
+              ]
+            },
+            "title": "sections",
+            "description": "Prompt sections other extensions add, such as mcp_servers.",
+            "examples": [
+              {
+                "mcp_servers": "names"
+              }
+            ]
+          },
+          "auto": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "description": "Percent of the context window; 0 turns it off"
+              },
+              {
+                "type": "boolean",
+                "description": "true is 10, false turns it off"
+              }
+            ],
+            "title": "Auto names",
+            "description": "Extension and MCP tools without a rule load as names when their schemas pass this percent of the context window.",
+            "default": 10.0
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "title": "Search results",
+            "description": "Default max_results of deferred_search.",
+            "default": 5
+          },
+          "repos": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "tools": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "tools",
+                  "description": "Tool name patterns, such as mcp__github__*. The last match wins.",
+                  "examples": [
+                    {
+                      "mcp__*": "names",
+                      "web_fetch": "off"
+                    }
+                  ]
+                },
+                "skills": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "user",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Skills only: out of the prompt and search; /skill:name still runs",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled",
+                          "manual",
+                          "user-only"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "skills",
+                  "description": "Skill name patterns. The last match wins.",
+                  "examples": [
+                    {
+                      "*": "names",
+                      "commit": "on"
+                    }
+                  ]
+                },
+                "context": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "context",
+                  "description": "Context file paths. A pattern without / or ~ at the start matches the end of a path.",
+                  "examples": [
+                    {
+                      "docs/AGENTS.md": "deferred"
+                    }
+                  ]
+                },
+                "sections": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "on",
+                          "names",
+                          "deferred",
+                          "off"
+                        ],
+                        "x-enumDescriptions": [
+                          "Loaded as usual",
+                          "Listed by name; deferred_search loads it",
+                          "Not listed; deferred_search finds and loads it",
+                          "Not in the prompt, not searchable, and blocked"
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "load",
+                          "eager",
+                          "name",
+                          "name-only",
+                          "defer",
+                          "search",
+                          "disable",
+                          "disabled"
+                        ],
+                        "title": "Alias",
+                        "description": "Old names of the modes",
+                        "deprecated": true
+                      }
+                    ]
+                  },
+                  "title": "sections",
+                  "description": "Prompt sections other extensions add, such as mcp_servers.",
+                  "examples": [
+                    {
+                      "mcp_servers": "names"
+                    }
+                  ]
+                },
+                "auto": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Percent of the context window; 0 turns it off"
+                    },
+                    {
+                      "type": "boolean",
+                      "description": "true is 10, false turns it off"
+                    }
+                  ],
+                  "title": "Auto names",
+                  "description": "Extension and MCP tools without a rule load as names when their schemas pass this percent of the context window.",
+                  "default": 10.0
+                },
+                "maxResults": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50,
+                  "title": "Search results",
+                  "description": "Default max_results of deferred_search.",
+                  "default": 5
+                }
+              }
+            },
+            "title": "Repository rules",
+            "description": "owner/name (with * and ?) to a block that applies in checkouts of that GitHub repository.",
+            "examples": [
+              {
+                "yannelli/pi-rust": {
+                  "tools": {
+                    "mcp__github__delete_repo": "off"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "reload": "/deferred reload"
+    }
+  ]
+}

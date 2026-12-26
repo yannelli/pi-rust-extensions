@@ -1,6 +1,6 @@
 # deferred
 
-Created 2026-11-02. Last updated 2026-11-24.
+Created 2026-11-02. Last updated 2026-12-26.
 
 Keeps tools, skills, context files, and prompt sections out of the system prompt until the model needs them, like Claude Code's tool search and deferred tools. You choose a mode for each item: loaded as usual, listed by name only, searchable but not listed, user-only (skills), or disabled. The model loads deferred items with the `deferred_search` tool.
 
@@ -99,6 +99,24 @@ The `<deferred>` section is in the prompt only while something is deferred. The 
 - `/deferred unset <kind> <pattern> [--project|--repo [owner/name]]`: removes a rule.
 - `/deferred reset`: forgets the tools the model loaded, so the rules apply to them again.
 - `/deferred reload`: reads the config again.
+
+## Session state
+
+For hosts such as Paseo, the extension writes `<agentDir>/ext/deferred/sessions/<session id>.json` after each prompt, after `deferred_search` loads tools, and after a `/deferred` command, when the content changed. A background task writes it, so no handler waits on the disk. A session writes nothing before its first prompt or without an id. Once a day, the first write also removes files not written for 14 days.
+
+| Field | Content |
+| --- | --- |
+| `version` | `1` |
+| `sessionId`, `cwd`, `repo` | The session, its working directory, and the `origin` repo |
+| `sources` | The config files and settings that applied |
+| `autoPercent`, `auto` | The `auto` threshold, and whether it deferred tools at the last prompt |
+| `prompted` | `true`: a file exists only after a prompt |
+| `items` | Searchable items not loaded: `kind` (`tools`, `skills`, `context`, `sections`), `name`, `mode` (`names` or `deferred`), and estimated `tokens` |
+| `off`, `user` | `off` items and `user` skills, with `kind`, `name`, and `tokens` |
+| `loaded` | Tools the model loaded this session |
+| `tokensKeptOut` | Estimated tokens of everything above |
+| `warnings` | Config parse warnings |
+| `updatedAt` | Milliseconds since the Unix epoch |
 
 ## Interaction with pi's loadout
 
