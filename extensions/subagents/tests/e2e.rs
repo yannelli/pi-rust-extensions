@@ -93,6 +93,40 @@ fn run_action_passes_validation_and_parallel_tasks_report_a_batch() {
 }
 
 #[test]
+fn default_child_completes_repeated_tool_turns() {
+    let Some(pi) = pi_bin_or_skip() else {
+        return;
+    };
+    let mut turns = vec![Turn::tool_call(
+        "subagent",
+        json!({"agent": "explore", "task": "Check the files"}),
+    )];
+    for _ in 0..12 {
+        turns.push(Turn::tool_calls([
+            ("read", json!({"path": "one.txt"})),
+            ("read", json!({"path": "two.txt"})),
+        ]));
+    }
+    turns.extend([Turn::text("Checked both files."), Turn::text("Done.")]);
+    let output = Run::new(cargo_bin("pi-rust-ext", "pi-rust-ext"))
+        .args(["subagents"])
+        .env("PI_BIN", pi.display().to_string())
+        .file("work/one.txt", "one")
+        .file("work/two.txt", "two")
+        .turns(turns)
+        .run()
+        .unwrap();
+    assert!(output.status.success(), "{}", output.stderr);
+    let results = output.tool_results("subagent");
+    let run = &results[0]["result"]["details"]["runs"][0];
+    assert_eq!(run["status"], "completed", "{run}");
+    assert_eq!(run["turns"], 13);
+    assert_eq!(run["tools"].as_array().unwrap().len(), 24);
+    assert!(run["limit"].is_null());
+    assert_eq!(run["output"], "Checked both files.");
+}
+
+#[test]
 fn real_child_writes_its_session_file() {
     let Some(pi) = pi_bin_or_skip() else {
         return;

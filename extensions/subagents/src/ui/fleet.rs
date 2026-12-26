@@ -11,8 +11,10 @@ use crate::runs::{Run, first_line, format_duration, format_tokens};
 use crate::ui::paint::window;
 use crate::ui::status::{self, LINGER, badge, icon, paint};
 
-/// Fleet rows before pi reports the terminal height.
-const FLEET_ROWS: usize = 12;
+/// Leave the top quarter for chat when the roster is long.
+fn fleet_rows(height: usize) -> usize {
+    (height - height / 4).max(4)
+}
 
 /// Mouse reports in SGR form, while the panel has focus outside fullscreen mode.
 pub const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
@@ -280,14 +282,13 @@ async fn run_panel(app: &App, host: &Host) -> Result<()> {
     let theme = app.theme(host).await;
     let mut fleet = Fleet::default();
     let mut frame = 0;
-    let lines = fleet.render(&app.runs.all(), &theme, frame, 100, FLEET_ROWS);
+    let lines = fleet.render(&app.runs.all(), &theme, frame, 100, fleet_rows(24));
     let options = json!({ "width": "100%", "anchor": "bottom-left", "margin": 0 });
     let mut panel = host.panel(lines).overlay_options(options).open().await?;
     loop {
         let runs = app.runs.all();
         let width = panel.width().unwrap_or(100);
-        // At most half the rows, so the editor and the chat stay in view.
-        let rows = panel.height().map_or(FLEET_ROWS, |h| (h / 2).max(4));
+        let rows = fleet_rows(panel.height().unwrap_or(24));
         let lines = fleet.render(&runs, &theme, frame, width, rows);
         let top = panel
             .height()
@@ -433,6 +434,8 @@ mod tests {
             selected: 20,
             ..Fleet::default()
         };
+        let lines = fleet.render(&runs, &Theme::default(), 0, 60, fleet_rows(24));
+        assert_eq!(lines.len(), 18);
         let lines = fleet.render(&runs, &Theme::default(), 0, 60, 8);
         assert!(lines.len() <= 8, "{lines:?}");
         let plain: Vec<String> = lines.iter().map(|l| style::strip(l)).collect();

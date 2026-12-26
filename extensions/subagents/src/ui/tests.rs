@@ -158,6 +158,33 @@ fn list_shows_badges_overrides_model_and_exposure() {
 }
 
 #[test]
+fn tabs_fill_the_panel_and_narrow_forms_use_the_list_space() {
+    let f = fixture();
+    let mut s = state(&f);
+    for width in [48, 132] {
+        for tab in [Tab::Agents, Tab::Runs, Tab::Settings] {
+            s.tab = tab;
+            let lines = view::render(&s, &Paint::default(), &[], width, 38);
+            assert_eq!(lines.len(), 38);
+            assert!(style::strip(&lines[0]).contains("Subagents"));
+        }
+    }
+    let run = crate::runs::Run::new("sa1", "explore", "Check files", true);
+    for width in [24, 42] {
+        let lines = view::render(&s, &Paint::default(), std::slice::from_ref(&run), width, 21);
+        assert!(style::strip(&lines[0]).contains("[Settings]"), "{lines:?}");
+    }
+    s.tab = Tab::Agents;
+    keys(&mut s, &[Key::Enter]);
+    let lines = view::render(&s, &Paint::default(), &[], 48, 21);
+    let text = style::strip(&lines.join("\n"));
+    assert!(text.contains("Name") && text.contains("Prompt "), "{text}");
+    assert!(!text.contains("+ New agent"), "{text}");
+    keys(&mut s, &[Key::Escape]);
+    assert!(screen(&s, 48).contains("+ New agent"));
+}
+
+#[test]
 fn form_edits_fields_and_saves_only_changes() {
     let f = fixture();
     let mut s = state(&f);

@@ -57,7 +57,7 @@ impl Observer {
             all_expanded: false,
             cursor: None,
             markdown,
-            full: false,
+            full: true,
             note: None,
             starts: Vec::new(),
             body_len: 0,
@@ -350,7 +350,7 @@ impl Observer {
                     "enter expand",
                     "e all",
                     "m markdown",
-                    "f full",
+                    if self.full { "f smaller" } else { "f full" },
                     "←→ agent",
                 ];
                 if run.status.is_active() {
@@ -416,7 +416,7 @@ pub fn markdown_label(mode: MarkdownMode) -> &'static str {
 
 fn overlay(full: bool) -> Value {
     if full {
-        json!({ "width": "100%", "maxHeight": "100%", "anchor": "top-left" })
+        super::full_overlay()
     } else {
         json!({ "width": "92%", "maxHeight": "85%", "anchor": "center" })
     }
@@ -456,7 +456,11 @@ pub async fn open(app: App, host: Host, run_id: String) -> Result<()> {
             let reader = transcript.as_mut().expect("set");
             reader.refresh();
             // pi keeps its footer lines and the fullscreen top row outside a panel.
-            let rows = panel.height().unwrap_or(30).saturating_sub(3).max(8);
+            let rows = panel
+                .height()
+                .unwrap_or(30)
+                .saturating_sub(super::HOST_ROWS)
+                .max(8);
             let height = if observer.full { rows } else { rows * 85 / 100 };
             let width = panel.width().unwrap_or(100);
             let lines = observer.render(&run, &reader.items, width, height, frame, &theme);
@@ -625,7 +629,11 @@ mod tests {
         );
         assert_eq!(o.key(&Key::parse("m"), &items(), &run()), Action::None);
         assert_eq!(o.markdown, MarkdownMode::All);
+        assert!(o.full);
+        assert_eq!(overlay(o.full)["width"], "100%");
         assert_eq!(o.key(&Key::parse("f"), &items(), &run()), Action::Reopen);
+        assert!(!o.full);
+        assert_eq!(overlay(o.full)["maxHeight"], "85%");
     }
 
     #[test]

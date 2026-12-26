@@ -61,6 +61,8 @@ async fn foreground_run_streams_and_inherits_model() {
     let args = std::fs::read_to_string(d.fake.join("args")).unwrap();
     let args: Vec<&str> = args.lines().collect();
     let flag = |name: &str| args.iter().position(|a| *a == name).map(|i| args[i + 1]);
+    assert_eq!(flag("--max-turns"), None);
+    assert!(run["limit"].is_null());
     assert_eq!(flag("--model"), Some("mock/parent-model"));
     assert_eq!(flag("--thinking"), Some("high"));
     assert_eq!(flag("--tools"), Some("read,grep,find,ls,todo"));

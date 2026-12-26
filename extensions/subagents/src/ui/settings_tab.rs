@@ -315,6 +315,7 @@ impl SettingsView {
         let shown = self.files.shown(setting);
         let (_, scope) = self.files.effective(setting);
         let value = match (setting.kind, shown.as_str()) {
+            (Kind::Number { .. }, "0") if setting.key == "defaultMaxTurns" => "No limit".into(),
             (Kind::Bool, "on") => paint.fg("success", "● on"),
             (Kind::Bool, _) => paint.muted("○ off"),
             (Kind::Choice(_), "off") => paint.muted("off"),
@@ -404,6 +405,23 @@ mod tests {
         let global: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&v.files.global).unwrap()).unwrap();
         assert_eq!(global["fleet"], false);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn turn_limit_shows_no_limit_at_zero() {
+        let (mut v, root) = view();
+        go_to(&mut v, "defaultMaxTurns");
+        let shown = |v: &SettingsView| {
+            style::strip(&v.value_text(v.selected().unwrap(), &Paint::default()))
+        };
+        assert_eq!(shown(&v), "No limit  default");
+        v.key(&Key::Right);
+        assert_eq!(shown(&v), "1  global");
+        v.key(&Key::Left);
+        assert_eq!(shown(&v), "No limit  global");
+        v.key(&Key::Enter);
+        assert_eq!(v.editing.unwrap().text, "0");
         std::fs::remove_dir_all(&root).unwrap();
     }
 

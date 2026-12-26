@@ -66,15 +66,19 @@ pub fn render(
             }
         }
         Tab::Agents => {
-            // The list keeps a third of the rows; the form gets the rest less its rule.
-            let list_rows = (body / 3).max(3).min(body.saturating_sub(2));
-            let form_rows = body.saturating_sub(list_rows + 1).max(1);
-            lines.extend(list_lines(state, paint, width, list_rows));
-            lines.push(paint.rule(width));
+            // Give the active form or dialog the full width and height on narrow screens.
+            if state.focus == Focus::List && state.modal.is_none() {
+                let list_rows = (body / 3).max(3).min(body.saturating_sub(2));
+                lines.extend(list_lines(state, paint, width, list_rows));
+                lines.push(paint.rule(width));
+            }
+            let form_rows = (body + 2).saturating_sub(lines.len());
             let detail = detail_lines(state, paint, runs, width, form_rows);
             lines.extend(form_window(state, detail, form_rows));
         }
     }
+    // Keep the tabs and controls in place across short lists, searches and empty runs.
+    lines.resize(2 + body, String::new());
     lines.push(paint.rule(width));
     lines.push(status_line(state, paint, width));
     lines.extend(hints);
@@ -117,16 +121,22 @@ fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {
     } else {
         "Runs".to_owned()
     };
-    let tabs = format!(
-        "{}  {}  {}",
-        tab(
-            &format!("Agents ({})", state.entries.len()),
-            state.tab == Tab::Agents
-        ),
-        tab(&runs_label, state.tab == Tab::Runs),
-        tab("Settings", state.tab == Tab::Settings)
-    );
-    paint.header("Subagents", &tabs, width)
+    let tabs = |agents: &str, runs: &str| {
+        format!(
+            "{}  {}  {}",
+            tab(agents, state.tab == Tab::Agents),
+            tab(runs, state.tab == Tab::Runs),
+            tab("Settings", state.tab == Tab::Settings)
+        )
+    };
+    let labels = tabs(&format!("Agents ({})", state.entries.len()), &runs_label);
+    if style::visible_width(&labels) + "Subagents  ".len() <= width {
+        paint.header("Subagents", &labels, width)
+    } else if style::visible_width(&labels) <= width {
+        labels
+    } else {
+        tabs("Agents", "Runs")
+    }
 }
 
 /// The source badge with its color: built-in, global, project, or the plugin.
@@ -168,7 +178,7 @@ fn list_lines(state: &State, paint: &Paint, width: usize, rows: usize) -> Vec<St
     let badge_width = badge_width.max().unwrap_or(8).clamp(8, 18);
     let total = visible.len() + 1;
     let list_focus = state.focus == Focus::List && state.tab == Tab::Agents;
-    for row in window(state.row, total, rows.saturating_sub(lines.len()).max(3)) {
+    for row in window(state.row, total, rows.saturating_sub(lines.len()).max(1)) {
         let text = match visible.get(row) {
             Some(&i) => row_text(state, &state.entries[i], paint, name_width, badge_width),
             None => paint.accent("+ New agent"),

@@ -46,34 +46,29 @@ struct Screen {
     panel: Panel,
     width: usize,
     shown: Vec<String>,
-    /// A key that came before pi's first resize.
-    early: Option<Key>,
     closed: bool,
 }
 
+fn full_overlay() -> Value {
+    json!({ "width": "100%", "maxHeight": "100%", "anchor": "top-left" })
+}
+
 impl Screen {
-    async fn open(host: &Host, lines: Vec<String>) -> Result<Self> {
-        let mut panel = host.panel(lines.clone()).open().await?;
-        // pi reports the first render with `ui.resize`; a dialog opened before that would sit
-        // under the panel, so wait for it briefly.
-        let first = tokio::time::timeout(Duration::from_secs(1), panel.next_event()).await;
-        let (early, closed) = match first {
-            Ok(PanelEvent::Key(key)) => (Some(key), false),
-            Ok(PanelEvent::Closed) => (None, true),
-            _ => (None, false),
-        };
-        let width = panel.width().unwrap_or(100);
+    async fn open(host: &Host, shown: Vec<String>) -> Result<Self> {
+        // Widgets share the editor's height and can crowd out the panel during active runs.
+        let panel = host
+            .panel(shown.clone())
+            .overlay_options(full_overlay())
+            .open()
+            .await?;
         Ok(Self {
             panel,
-            width,
-            shown: lines,
-            early,
-            closed,
+            width: 100,
+            shown,
+            closed: false,
         })
     }
 
-    /// The panel's rows: the terminal less what pi keeps around a panel (the footer lines and
-    /// the top row of fullscreen mode), as in `/deferred`.
     fn rows(&self) -> usize {
         self.panel
             .height()
@@ -83,9 +78,6 @@ impl Screen {
 
     /// The next key; `None` after a resize, a tick, or the panel closing.
     async fn next(&mut self) -> Option<Key> {
-        if let Some(key) = self.early.take() {
-            return Some(key);
-        }
         let event = tokio::select! {
             event = self.panel.next_event() => Some(event),
             () = tokio::time::sleep(Duration::from_millis(500)) => None,
@@ -181,8 +173,9 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
         }
         Start::Agents(None) => {}
     }
-    let first = view::render(&state, &paint, &ordered(&app), 100, 32);
-    let mut screen = Screen::open(&host, first).await?;
+    let open_screen =
+        |state: &State| Screen::open(&host, view::render(state, &paint, &ordered(&app), 100, 32));
+    let mut screen = open_screen(&state).await?;
     loop {
         let runs = ordered(&app);
         screen.draw(view::render(
@@ -207,13 +200,17 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
             }
             Effect::SettingChanged(key) => settings::apply(&app, &host, key).await,
             Effect::EditPrompt { title, text } => {
+                screen.panel.close(Value::Null).await?;
                 let edited = host.editor(&title, Some(&text)).await?;
                 state.prompt_edited(edited);
+                screen = open_screen(&state).await?;
             }
             Effect::EditFile { path, text } => {
                 let title = format!("{} (the agent file)", path.display());
+                screen.panel.close(Value::Null).await?;
                 let edited = host.editor(&title, Some(&text)).await?;
                 state.file_edited(&path, edited);
+                screen = open_screen(&state).await?;
             }
         }
     }
