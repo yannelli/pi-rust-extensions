@@ -100,7 +100,7 @@
       "name": "daemon",
       "displayName": "Daemon",
       "description": "Agents that keep working in the background when a terminal closes or SSH drops. Show them all with `pi agents` or the left arrow key, start them with `pi --bg`, open one from any terminal, and keep Paseo and ACP editor sessions running across reconnects.",
-      "version": "0.5.43",
+      "version": "0.5.44",
       "args": [
         "daemon"
       ],

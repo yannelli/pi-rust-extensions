@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.44] - 2026-12-26
+
+### Fixed
+
+- **daemon:** keep an unreadable agent list ([357d506](https://github.com/yannelli/pi-rust-extensions/commit/357d506f103d50fd8d09c9e1a339ea71961fbb09))
+
 ## [0.5.43] - 2026-12-26
 
 ### Added
