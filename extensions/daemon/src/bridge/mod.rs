@@ -20,6 +20,7 @@ mod remote;
 mod report;
 mod status;
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -42,8 +43,10 @@ pub struct Bridge {
     pub session: OnceLock<String>,
     /// When this extension, and so its pi, started.
     started_at: u64,
-    /// An event gave the state of pi, so the first report must not overwrite it.
-    state_known: Mutex<bool>,
+    /// The updates of events that came before the first report; `None` once it is sent.
+    early: Mutex<Option<Vec<StatusUpdate>>>,
+    /// An event had the text of an answer.
+    answer_seen: AtomicBool,
     /// The agents view is open in this pi.
     showing: AtomicBool,
     /// The status item follows the daemon.
@@ -76,37 +79,49 @@ impl Bridge {
                 &mut asking,
             )
         };
-        if let Some(update) = update {
-            let mut known = self.state_known.lock().unwrap();
-            *known |= update.state.is_some();
-            self.report(update);
+        let Some(mut update) = update else { return };
+        if update.status.last_text.is_some() {
+            self.answer_seen.store(true, Ordering::Relaxed);
+        } else if update.state == Some(State::Idle)
+            && !self.answer_seen.swap(true, Ordering::Relaxed)
+        {
+            // The first run answered before the events arrived.
+            let file = update.pi_session_file.as_deref().map(Path::new);
+            let items = file.and_then(|file| crate::transcript::read_file(file, 20).ok());
+            update.status.last_text = report::answer(&items.unwrap_or_default(), self.started_at);
+        }
+        match self.early.lock().unwrap().as_mut() {
+            Some(early) => early.push(update),
+            None => self.report(update),
         }
     }
 
-    /// Reports the state that pi had before the events arrived, with the end of its conversation.
-    /// pi runs a prompt of its command line at once, so its `agent_start`, or even the whole run,
-    /// may not be among the events.
+    /// Reports the state that pi had before the events arrived, with the end of its conversation,
+    /// then the events since. pi runs a prompt of its command line at once, so the start of that
+    /// run, or all of it, may not be among the events.
     fn report_first(&self, mut update: StatusUpdate, idle: bool, items: &[TranscriptItem]) {
-        let known = self.state_known.lock().unwrap();
-        if !*known {
-            let last = |role| items.iter().rev().find(|item| item.role == role);
-            update.status.last_text = last("assistant").map(|item| report::cut(&item.text, 600));
-            update.status.last_prompt = last("user").map(|item| report::cut(&item.text, 200));
-            let answered = last("assistant").and_then(|item| item.at);
-            let ran = answered.is_some_and(|at| at >= self.started_at);
-            if ran || !idle {
-                self.report(StatusUpdate {
-                    state: Some(State::Working),
-                    status: SessionStatus {
-                        run_started_at: Some(self.started_at),
-                        ..SessionStatus::default()
-                    },
-                    ..StatusUpdate::default()
-                });
-            }
-            update.state = idle.then_some(State::Idle);
+        let mut guard = self.early.lock().unwrap();
+        let early = guard.take().unwrap_or_default();
+        let prompt = items.iter().rev().find(|item| item.role == "user");
+        update.status.last_prompt = prompt.map(|item| report::cut(&item.text, 200));
+        update.status.last_text = report::answer(items, 0);
+        let ran = report::answer(items, self.started_at).is_some()
+            || early.iter().any(|event| event.state == Some(State::Idle));
+        if ran || !idle {
+            self.report(StatusUpdate {
+                state: Some(State::Working),
+                status: SessionStatus {
+                    run_started_at: Some(self.started_at),
+                    ..SessionStatus::default()
+                },
+                ..StatusUpdate::default()
+            });
         }
+        update.state = idle.then_some(State::Idle);
         self.report(update);
+        for event in early {
+            self.report(event);
+        }
     }
 }
 
@@ -148,6 +163,7 @@ const EVENTS: &[&str] = &[
 pub fn extension() -> Extension {
     let bridge = Arc::new(Bridge {
         started_at: crate::util::now_ms(),
+        early: Mutex::new(Some(Vec::new())),
         ..Bridge::default()
     });
     let mut ext = Extension::new(crate::NAME);
@@ -298,19 +314,23 @@ async fn start(bridge: Arc<Bridge>, host: Host) {
     if let Err(err) = host.subscribe_events(EVENTS).await {
         pi_ext_sdk::warn!("daemon: cannot subscribe to events: {err}");
     }
-    if let Some(snapshot) = host.snapshot() {
-        let mut update = report::from_snapshot(&snapshot);
-        update.status.pi_version = host.init().map(|i| i.pi_version);
-        let items = match snapshot.session_file.clone() {
-            Some(file) => {
-                let read = move || crate::transcript::read_file(file.as_ref(), 20);
-                let items = tokio::task::spawn_blocking(read).await;
-                items.ok().and_then(Result::ok).unwrap_or_default()
-            }
-            None => Vec::new(),
-        };
-        bridge.report_first(update, host.is_idle().await.unwrap_or(true), &items);
-    }
+    // Asked before the conversation is read: an idle pi has saved all of it.
+    let idle = host.is_idle().await.unwrap_or(true);
+    let snapshot = host.snapshot();
+    let mut update = snapshot
+        .as_ref()
+        .map(|snapshot| report::from_snapshot(snapshot))
+        .unwrap_or_default();
+    update.status.pi_version = host.init().map(|i| i.pi_version);
+    let items = match snapshot.and_then(|snapshot| snapshot.session_file.clone()) {
+        Some(file) => {
+            let read = move || crate::transcript::read_file(file.as_ref(), 20);
+            let items = tokio::task::spawn_blocking(read).await;
+            items.ok().and_then(Result::ok).unwrap_or_default()
+        }
+        None => Vec::new(),
+    };
+    bridge.report_first(update, idle, &items);
     let _ = host
         .emit(
             "daemon:info",

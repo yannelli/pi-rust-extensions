@@ -3,7 +3,7 @@
 use pi_ext_sdk::Snapshot;
 use serde_json::Value;
 
-use crate::proto::{SessionStatus, State, StatusUpdate};
+use crate::proto::{SessionStatus, State, StatusUpdate, TranscriptItem};
 use crate::util::{self, now_ms};
 
 /// Tools that wait for the user's answer: the session then counts as asking.
@@ -88,6 +88,12 @@ pub fn message_text(message: &Value) -> String {
             .join("\n"),
         _ => String::new(),
     }
+}
+
+/// The last answer of a conversation, when it came at `since` or later.
+pub fn answer(items: &[TranscriptItem], since: u64) -> Option<String> {
+    let last = items.iter().rev().find(|item| item.role == "assistant")?;
+    (since == 0 || last.at.is_some_and(|at| at >= since)).then(|| cut(&last.text, 600))
 }
 
 pub fn cut(text: &str, max: usize) -> String {
