@@ -210,7 +210,7 @@ pub const SETTINGS: &[Setting] = &[
         Group::Limits,
         n(0, 1000),
         "0",
-        "Turn limit for agents without maxTurns; 0 is none.",
+        "0 means no turn limit. Tool calls have no separate limit.",
     ),
     s(
         "graceTurns",

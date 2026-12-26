@@ -75,6 +75,8 @@ async fn panel_edits_the_prompt_and_saves() {
     )
     .await;
     let custom = host.until_method("ui.custom").await;
+    assert_eq!(custom["overlay"], true);
+    assert_eq!(custom["overlayOptions"]["width"], "100%");
     let text = lines_of(&custom);
     assert!(text.contains("reviewer global"), "{text}");
     assert!(
@@ -85,9 +87,12 @@ async fn panel_edits_the_prompt_and_saves() {
     let surface = custom["surface"].clone();
     host.answer("ui.editor", json!("New prompt."));
     press(&mut host, &surface, "p").await;
+    assert_eq!(host.until_method("ui.close").await["surface"], surface);
     let editor = host.until_method("ui.editor").await;
     assert_eq!(editor["prefill"], "Old.");
-    until_shown(&mut host, "unsaved").await;
+    let reopened = host.until_method("ui.custom").await;
+    assert!(lines_of(&reopened).contains("unsaved"));
+    let surface = reopened["surface"].clone();
     press(&mut host, &surface, "s").await;
     let text = until_shown(&mut host, "Saved").await;
     assert!(text.contains("✓ Saved"), "{text}");

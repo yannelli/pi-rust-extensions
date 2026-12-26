@@ -57,7 +57,7 @@ impl Observer {
             all_expanded: false,
             cursor: None,
             markdown,
-            full: false,
+            full: true,
             note: None,
             starts: Vec::new(),
             body_len: 0,
@@ -350,7 +350,7 @@ impl Observer {
                     "enter expand",
                     "e all",
                     "m markdown",
-                    "f full",
+                    if self.full { "f smaller" } else { "f full" },
                     "←→ agent",
                 ];
                 if run.status.is_active() {
@@ -365,7 +365,9 @@ impl Observer {
                 keys.join(" · ")
             }
         };
-        self.body_height = height.saturating_sub(4);
+        let keys = key_lines(&keys, width);
+        // Two header lines, the position line, and the key lines.
+        self.body_height = height.saturating_sub(3 + keys.len());
         let body = self.body(run, items, width, theme);
         self.body_len = body.len();
         let max_scroll = body.len().saturating_sub(self.body_height);
@@ -383,7 +385,7 @@ impl Observer {
                 .iter()
                 .map(|l| style::truncate(l, width)),
         );
-        while out.len() < height - 2 {
+        while out.len() < height.saturating_sub(1 + keys.len()) {
             out.push(String::new());
         }
         let position = if self.follow {
@@ -396,7 +398,10 @@ impl Observer {
             "muted",
             &style::truncate(&format!("─ {position} ─"), width),
         ));
-        out.push(style::truncate(&paint(theme, "muted", &keys), width));
+        out.extend(
+            keys.iter()
+                .map(|line| style::truncate(&paint(theme, "muted", line), width)),
+        );
         out
     }
 }
@@ -411,7 +416,7 @@ pub fn markdown_label(mode: MarkdownMode) -> &'static str {
 
 fn overlay(full: bool) -> Value {
     if full {
-        json!({ "width": "100%", "maxHeight": "100%", "anchor": "top-left" })
+        super::full_overlay()
     } else {
         json!({ "width": "92%", "maxHeight": "85%", "anchor": "center" })
     }
@@ -450,7 +455,12 @@ pub async fn open(app: App, host: Host, run_id: String) -> Result<()> {
             }
             let reader = transcript.as_mut().expect("set");
             reader.refresh();
-            let rows = panel.height().unwrap_or(30);
+            // pi keeps its footer lines and the fullscreen top row outside a panel.
+            let rows = panel
+                .height()
+                .unwrap_or(30)
+                .saturating_sub(super::HOST_ROWS)
+                .max(8);
             let height = if observer.full { rows } else { rows * 85 / 100 };
             let width = panel.width().unwrap_or(100);
             let lines = observer.render(&run, &reader.items, width, height, frame, &theme);
@@ -527,6 +537,24 @@ pub async fn open(app: App, host: Host, run_id: String) -> Result<()> {
     Ok(())
 }
 
+/// `a · b · c` split onto at most two lines of `width` columns, at the ` · ` separators.
+fn key_lines(keys: &str, width: usize) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for part in keys.split(" · ") {
+        let last = lines.last_mut().expect("one line");
+        let extra = part.chars().count() + if last.is_empty() { 0 } else { 3 };
+        if last.chars().count() + extra <= width || last.is_empty() {
+            if !last.is_empty() {
+                last.push_str(" · ");
+            }
+            last.push_str(part);
+        } else if lines.len() < 2 {
+            lines.push(part.to_owned());
+        }
+    }
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -601,7 +629,11 @@ mod tests {
         );
         assert_eq!(o.key(&Key::parse("m"), &items(), &run()), Action::None);
         assert_eq!(o.markdown, MarkdownMode::All);
+        assert!(o.full);
+        assert_eq!(overlay(o.full)["width"], "100%");
         assert_eq!(o.key(&Key::parse("f"), &items(), &run()), Action::Reopen);
+        assert!(!o.full);
+        assert_eq!(overlay(o.full)["maxHeight"], "85%");
     }
 
     #[test]

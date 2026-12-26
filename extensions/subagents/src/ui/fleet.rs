@@ -8,7 +8,13 @@ use pi_ext_sdk::{Theme, style};
 
 use crate::app::App;
 use crate::runs::{Run, first_line, format_duration, format_tokens};
+use crate::ui::paint::window;
 use crate::ui::status::{self, LINGER, badge, icon, paint};
+
+/// Leave the top quarter for chat when the roster is long.
+fn fleet_rows(height: usize) -> usize {
+    (height - height / 4).max(4)
+}
 
 /// Mouse reports in SGR form, while the panel has focus outside fullscreen mode.
 pub const MOUSE_ON: &str = "\x1b[?1000h\x1b[?1006h";
@@ -66,6 +72,8 @@ pub fn roster_line(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Fleet {
     pub selected: usize,
+    /// Selectable rows in the last frame, excluding the title and position counter.
+    visible: std::ops::Range<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,8 +119,10 @@ impl Fleet {
                     else {
                         return Action::None;
                     };
-                    // Row 0 is the title; rows 1.. are main and the runs.
-                    match index.checked_sub(1) {
+                    match index
+                        .checked_sub(1)
+                        .and_then(|i| self.visible.clone().nth(i))
+                    {
                         Some(i) if i < count && i == self.selected => match id(i) {
                             Some(id) => Action::Observe(id),
                             None => Action::Close,
@@ -158,8 +168,17 @@ impl Fleet {
         Action::None
     }
 
-    pub fn render(&self, runs: &[Run], theme: &Theme, frame: usize, width: usize) -> Vec<String> {
+    /// The title, then the main session and the runs, at most `rows` lines in all.
+    pub fn render(
+        &mut self,
+        runs: &[Run],
+        theme: &Theme,
+        frame: usize,
+        width: usize,
+        rows: usize,
+    ) -> Vec<String> {
         let members = members(runs);
+        self.selected = self.selected.min(members.len());
         let title = paint(
             theme,
             "muted",
@@ -211,7 +230,26 @@ impl Fleet {
                 width,
             ));
         }
-        lines
+        let total = lines.len() - 1;
+        let room = rows.saturating_sub(1).max(2);
+        if total <= room {
+            self.visible = 0..total;
+            return lines;
+        }
+        // The rows around the selection, and a position line.
+        self.visible = window(self.selected, total, room - 1);
+        let mut out = vec![lines[0].clone()];
+        out.extend(
+            lines[1 + self.visible.start..1 + self.visible.end]
+                .iter()
+                .cloned(),
+        );
+        out.push(paint(
+            theme,
+            "muted",
+            &format!("  ({}/{total})", self.selected + 1),
+        ));
+        out
     }
 }
 
@@ -250,13 +288,14 @@ async fn run_panel(app: &App, host: &Host) -> Result<()> {
     let theme = app.theme(host).await;
     let mut fleet = Fleet::default();
     let mut frame = 0;
-    let lines = fleet.render(&app.runs.all(), &theme, frame, 100);
+    let lines = fleet.render(&app.runs.all(), &theme, frame, 100, fleet_rows(24));
     let options = json!({ "width": "100%", "anchor": "bottom-left", "margin": 0 });
     let mut panel = host.panel(lines).overlay_options(options).open().await?;
     loop {
         let runs = app.runs.all();
         let width = panel.width().unwrap_or(100);
-        let lines = fleet.render(&runs, &theme, frame, width);
+        let rows = fleet_rows(panel.height().unwrap_or(24));
+        let lines = fleet.render(&runs, &theme, frame, width, rows);
         let top = panel
             .height()
             .map(|h| (h + 1).saturating_sub(lines.len()) as u32);
@@ -370,6 +409,7 @@ mod tests {
             fleet.key(&Key::parse("\r"), "\r", &runs, None),
             Action::Observe("1".into())
         );
+        fleet.render(&runs, &Theme::default(), 0, 60, 8);
         // A click on the third row (top 10: title 10, main 11, run 1 at 12, run 2 at 13).
         assert_eq!(
             fleet.key(&Key::parse(""), "\x1b[<0;5;13M", &runs, Some(10)),
@@ -390,5 +430,40 @@ mod tests {
         );
         assert_eq!(fleet.selected, 1);
         assert_eq!(parse_mouse("\x1b[<0;12;5m"), Some((0, 12, 5, false)));
+    }
+
+    #[test]
+    fn a_long_roster_scrolls_and_clicks_land_on_the_shown_run() {
+        let runs: Vec<Run> = (0..30)
+            .map(|i| run(&format!("{i}"), Status::Running, true))
+            .collect();
+        let mut fleet = Fleet {
+            selected: 20,
+            ..Fleet::default()
+        };
+        let lines = fleet.render(&runs, &Theme::default(), 0, 60, fleet_rows(24));
+        assert_eq!(lines.len(), 18);
+        let lines = fleet.render(&runs, &Theme::default(), 0, 60, 8);
+        assert!(lines.len() <= 8, "{lines:?}");
+        let plain: Vec<String> = lines.iter().map(|l| style::strip(l)).collect();
+        assert!(plain.iter().any(|l| l.trim() == "(21/31)"), "{plain:?}");
+        // The window shows items 17..23 (item 0 is the main session); screen row 12 with top 10 is
+        // the second shown row, item 18.
+        assert_eq!(
+            fleet.key(&Key::parse(""), "\x1b[<0;5;12M", &runs, Some(10)),
+            Action::None
+        );
+        assert_eq!(fleet.selected, 18, "{plain:?}");
+        assert_eq!(
+            fleet.key(&Key::parse(""), "\x1b[<0;5;17M", &runs, Some(10)),
+            Action::None
+        );
+        assert_eq!(fleet.selected, 18, "the counter is not a run");
+        fleet.render(&runs[..2], &Theme::default(), 0, 60, 8);
+        assert_eq!(fleet.selected, 2, "the roster shrank");
+        assert_eq!(
+            fleet.key(&Key::Enter, "\r", &runs[..2], None),
+            Action::Observe("1".into())
+        );
     }
 }
