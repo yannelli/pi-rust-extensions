@@ -2,6 +2,16 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.42] - 2026-12-26
+
+### Fixed
+
+- **subagents:** ignore fleet counter clicks ([4d6d05e](https://github.com/yannelli/pi-rust-extensions/commit/4d6d05ebe40e4cdff5ae391a55bb9bad314b6986))
+- **subagents:** sync turn limit metadata ([98a51d3](https://github.com/yannelli/pi-rust-extensions/commit/98a51d359fc1584f14b97d178e62e95faa406155))
+- **subagents:** expand panels and clarify limits ([f7bfae7](https://github.com/yannelli/pi-rust-extensions/commit/f7bfae7105afe8c98693630d15f61950382ad412))
+- **subagents:** enforce max depth for every child ([7094917](https://github.com/yannelli/pi-rust-extensions/commit/70949170b5f5372e9b7d6ab17502222789886078))
+- **subagents:** keep the selection on screen in /agents ([48dfc48](https://github.com/yannelli/pi-rust-extensions/commit/48dfc488943fd05e8456acbbeaf9da4b7a927f02))
+
 ## [0.5.41] - 2026-12-25
 
 ### Added
