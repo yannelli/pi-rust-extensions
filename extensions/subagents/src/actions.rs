@@ -13,6 +13,7 @@ use crate::app::App;
 use crate::jobs::Started;
 use crate::messaging::{self, KIND_STEER, Letter};
 use crate::render;
+use crate::resolve::{Origin, choose_model};
 use crate::runs::{Run, Status};
 use crate::store;
 
@@ -21,10 +22,22 @@ pub const NOTIFY_TYPE: &str = "subagent-notify";
 const DELIVERY_ATTEMPTS: u32 = 6;
 const OUTPUT_PAGE: usize = 20_000;
 
-pub fn list_agents(agents: &[AgentDef], config: &crate::config::Config) -> ToolResult {
+pub async fn list_agents(
+    app: &App,
+    host: &Host,
+    agents: &[AgentDef],
+    config: &crate::config::Config,
+) -> ToolResult {
+    let available = if agents.iter().any(|a| a.model.is_some()) {
+        app.available_models(host).await
+    } else {
+        Vec::new()
+    };
+    let mut details = json!({ "agents": agents });
     let lines: Vec<String> = agents
         .iter()
-        .map(|a| {
+        .enumerate()
+        .map(|(index, a)| {
             let source = match &a.package {
                 Some(package) => format!("package {package}"),
                 None => a.source.label().to_owned(),
@@ -34,16 +47,22 @@ pub fn list_agents(agents: &[AgentDef], config: &crate::config::Config) -> ToolR
             } else {
                 ", disabled"
             };
+            let mut model = a.model_label();
+            if let Some(pin) = &a.model
+                && let Err(error) = choose_model(pin, Origin::Profile, &available, &[], &[])
+            {
+                model.push_str(" (unavailable)");
+                details["agents"][index]["modelError"] = json!(error);
+            }
             format!(
-                "- {} ({source}{off}): {} [tools: {}; model: {}]",
+                "- {} ({source}{off}): {} [tools: {}; model: {model}]",
                 a.name,
                 a.description,
-                a.tools_label(),
-                a.model_label()
+                a.tools_label()
             )
         })
         .collect();
-    ToolResult::text(lines.join("\n")).details(json!({ "agents": agents }))
+    ToolResult::text(lines.join("\n")).details(details)
 }
 
 pub fn status(app: &App, id: Option<&str>) -> ToolResult {
@@ -351,7 +370,8 @@ pub fn notify_text(runs: &[Run]) -> String {
     for run in runs {
         lines.push(format!(
             "Retention-managed async directory: {}",
-            run.call_dir().display()
+            // Batch siblings share the call directory. Resumes reuse an older session file.
+            run.call_dir().with_file_name(&run.id).display()
         ));
         lines.push(format!("Session file: {}", run.session_file.display()));
     }

@@ -19,7 +19,7 @@ Runs tasks in child pi processes. Four built-in agents: `explore` (read-only sea
 
 | Param | Use |
 | --- | --- |
-| `action` | Omit it to run `task` or `tasks`. `list` (agents), `status` (all runs, or one by `id`), `output` (a run's whole answer, in pages), `steer` (`id`, `message`), `stop` (`id`), `resume` (`id`, `task`), `background` (`id`, else the waiting foreground call), `schedules`, `unschedule` (`id`). |
+| `action` | Omit it to run `task` or `tasks`. `list` (agents), `status` (all runs, or one by `id`), `output` (a run's whole answer, in pages), `steer` (`id`, `message`), `stop` (`id`), `resume` (`id`, `task` or `message`), `background` (`id`, else the waiting foreground call), `schedules`, `unschedule` (`id`). |
 | `agent` | Agent type, matched without case (`Explore`, `general_purpose`, or a unique prefix such as `adv`). Default `explore`. |
 | `task` | The full task. The child does not see the parent conversation unless `fork` is set. |
 | `tasks` | `[{ agent?, task, ...options }]`: tasks that run in parallel. Each task takes the options below; a call-level option applies to tasks that do not set it. |
@@ -34,7 +34,7 @@ Runs tasks in child pi processes. Four built-in agents: `explore` (read-only sea
 | `schema` | A JSON Schema the final answer must match. |
 | `maxTurns` | The turn limit of this run. |
 | `todoId` | Positive integer. Assign the child a task and its descendants on the shared [Todo Tree](../todo-tree/README.md) board. |
-| `resume` | The id or handle of a finished run to continue with `task`. |
+| `resume` | The id or handle of a finished run to continue with `task` or `message`. |
 | `schedule` | Start the run later: `{ cron \| every \| in \| at, maxRuns?, name? }`. See [Schedules](#schedules). |
 | `id`, `message`, `offset`, `limit` | For the actions. |
 
@@ -55,9 +55,10 @@ These are the fields of the `pi-subagents` result, so Paseo links each `subagent
 
 ### Reading, steering, and resuming
 
+- `list` flags unavailable pinned models and includes the reason in `details.agents[].modelError`. A model error names the task number and agent. No tasks start until all models resolve. Set `model` on the affected task to override its pin.
 - `output` returns the whole answer of a run, 20,000 characters at a time (`offset`, `limit`), with its structured value in `details.structured`. It also finds finished runs of earlier pi sessions from their run directories.
 - `steer` writes the message to the run's mailbox. The child reads it after its current tool call and gets it as steering (`<steering from="...">`), without a restart. A queued run reads it when it starts. A finished run answers "use action resume".
-- `resume` starts a new run that continues the finished run's session file with `task`, so the agent keeps its whole conversation. It keeps the agent, the model, the working directory or worktree, and the handle. Only the agent that started a run can resume it.
+- `resume` starts a new run that continues the finished run's session file with `task` or `message`. Omitting both sends `Continue.` Conflicting values are rejected. It keeps the agent, the model, the working directory or worktree, and the handle. Only the agent that started a run can resume it.
 - `background` moves a waiting foreground run to the background (see [the handoff](#the-handoff)).
 
 ## Runs and pools
@@ -381,7 +382,7 @@ Paseo's Pi provider shows the children of `subagent` calls from the results and 
 
 - A call with `agent` and `task` is a child; its `runId`, `results[].sessionFile`, and for a background call `asyncId`, `asyncDir`, and `<asyncDir>/status.json` keep it current. A finished single run also returns `id`, `name`, `agent`, `task`, `status`, and `sessionFile` at the top of `details`, so a resume that ran in the foreground shows as a child too.
 - A call with `tasks` returns the children as `status: "batch"` (foreground) or `status: "started"` (background) with `children: [{ id, name, agent, task, status, sessionFile }]`. Each background child then gets a hidden `subagent_result` message (`display: false`, no turn) with `{ id, status, sessionFile }` when it ends.
-- The `subagent-notify` text names each run's call directory (`Retention-managed async directory: <asyncDir>`), so a resumed run and a run moved to the background settle the right child. A batch of notices goes out as one message per outcome (completed, failed, stopped), since Paseo gives every run of one message the status of its header.
+- The `subagent-notify` text pairs each run's directory with its session file. A resumed run has a new directory and keeps its earlier session file. The batch shares the first run's `asyncDir` for status updates. A batch of notices goes out as one message per outcome (completed, failed, stopped), since Paseo gives every run of one message the status of its header.
 - A foreground call whose runs all moved to the background returns like a background call: `results: []`, `asyncId`, and `asyncDir`.
 
 The [Pi Rust for Paseo](https://github.com/yannelli/pi-rust-paseo) plugin reads each run's `state.json` to show the runs of an agent in its composer pill, and steers, stops, and moves them through the mailbox and the control files below. Its Pi Rust provider runs pi over ACP and shows every run as a child of the tool call that started it, including workflow runs and nested runs, from the same files.

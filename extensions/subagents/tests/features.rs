@@ -112,6 +112,53 @@ async fn case_insensitive_agents_fuzzy_models_and_the_scope() {
 }
 
 #[tokio::test]
+async fn unavailable_pins_are_listed_and_identify_the_failing_task() {
+    let d = dirs(&scripted_events("ok"), 0);
+    let agents = d.agent.join("ext/subagents/agents");
+    std::fs::create_dir_all(&agents).unwrap();
+    std::fs::write(
+        agents.join("explore.md"),
+        "---\nname: explore\nmodel: mock/missing\n---\n",
+    )
+    .unwrap();
+    std::fs::write(
+        agents.join("advisor.md"),
+        "---\nname: advisor\nmodel: parent:high\n---\n",
+    )
+    .unwrap();
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    host.answer("pi.call", json!([{"provider":"mock","id":"parent-model"}]));
+    let listed = call(&mut host, 1, json!({"action":"list"}), &d.cwd).await;
+    let text = text_of(&listed);
+    assert!(text.contains("mock/missing (unavailable)"), "{text}");
+    assert_eq!(text.matches("(unavailable)").count(), 1, "{text}");
+    let agents = listed["result"]["details"]["agents"].as_array().unwrap();
+    let explore = agents.iter().find(|a| a["name"] == "explore").unwrap();
+    assert!(
+        explore["modelError"]
+            .as_str()
+            .unwrap()
+            .contains("mock/missing")
+    );
+    let mut params = json!({"tasks":[{"agent":"general-purpose","task":"first"},{"agent":"explore","task":"second"}]});
+    let failed = call(&mut host, 2, params.clone(), &d.cwd).await;
+    assert_eq!(failed["result"]["isError"], true);
+    let error = text_of(&failed);
+    assert!(
+        error.contains("Task 2 (explore)") && error.contains("mock/missing"),
+        "{error}"
+    );
+    assert!(!d.fake.join("args").exists());
+    params["tasks"][1]["model"] = json!("mock/parent-model");
+    let retried = call(&mut host, 3, params, &d.cwd).await;
+    let runs = retried["result"]["details"]["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().all(|r| r["status"] == "completed"), "{retried}");
+    host.finish().await;
+}
+
+#[tokio::test]
 async fn foreground_pool_queues_runs_beyond_the_limit() {
     let d = dirs(&scripted_events("ok"), 1);
     configure(&d.agent, json!({ "maxForeground": 1 }));
@@ -139,6 +186,48 @@ async fn foreground_pool_queues_runs_beyond_the_limit() {
         .unwrap()
         .clone();
     assert!(runs.iter().all(|r| r["status"] == "completed"), "{runs:?}");
+    host.finish().await;
+}
+
+#[tokio::test]
+async fn resume_passes_message_to_the_child_and_rejects_conflicting_text() {
+    let d = dirs(&scripted_events("ok"), 0);
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    let first = call(
+        &mut host,
+        1,
+        json!({"agent":"general-purpose","task":"Remember kestrel"}),
+        &d.cwd,
+    )
+    .await;
+    let id = &first["result"]["details"]["id"];
+    let message = "What codeword were you asked to remember?";
+    let resumed = call(
+        &mut host,
+        2,
+        json!({"action":"resume","id":id,"message":message}),
+        &d.cwd,
+    )
+    .await;
+    assert_eq!(
+        resumed["result"]["details"]["runs"][0]["resumedFrom"], *id,
+        "{resumed}"
+    );
+    assert_eq!(args_of(&d.fake).last().map(String::as_str), Some(message));
+    for params in [
+        json!({"action":"resume","id":id,"task":"one","message":"two"}),
+        json!({"action":"resume","task":"new task"}),
+        json!({"action":"resume","id":id,"message":"one","tasks":[{"task":"two"}]}),
+    ] {
+        let response = call(&mut host, 3, params, &d.cwd).await;
+        assert_eq!(response["result"]["isError"], true, "{response}");
+    }
+    call(&mut host, 4, json!({"action":"resume","id":id}), &d.cwd).await;
+    assert_eq!(
+        args_of(&d.fake).last().map(String::as_str),
+        Some("Continue.")
+    );
     host.finish().await;
 }
 
