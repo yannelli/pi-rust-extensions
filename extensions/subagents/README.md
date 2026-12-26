@@ -377,16 +377,16 @@ In RPC mode (`pi --mode rpc`, Paseo's Pi provider) and ACP mode (`pi --mode acp`
 
 Paseo's Pi provider shows the children of `subagent` calls from the results and messages of this extension:
 
-- A call with `agent` and `task` is a child; its `runId`, `results[].sessionFile`, and for a background call `asyncId`, `asyncDir`, and `<asyncDir>/status.json` keep it current.
+- A call with `agent` and `task` is a child; its `runId`, `results[].sessionFile`, and for a background call `asyncId`, `asyncDir`, and `<asyncDir>/status.json` keep it current. A finished single run also returns `id`, `name`, `agent`, `task`, `status`, and `sessionFile` at the top of `details`, so a resume that ran in the foreground shows as a child too.
 - A call with `tasks` returns the children as `status: "batch"` (foreground) or `status: "started"` (background) with `children: [{ id, name, agent, task, status, sessionFile }]`. Each background child then gets a hidden `subagent_result` message (`display: false`, no turn) with `{ id, status, sessionFile }` when it ends.
 - The `subagent-notify` text names each run's call directory (`Retention-managed async directory: <asyncDir>`), so a resumed run and a run moved to the background settle the right child. A batch of notices goes out as one message per outcome (completed, failed, stopped), since Paseo gives every run of one message the status of its header.
 - A foreground call whose runs all moved to the background returns like a background call: `results: []`, `asyncId`, and `asyncDir`.
 
-The [Pi Rust for Paseo](https://github.com/yannelli/pi-rust-paseo) plugin reads each run's `state.json` to show the runs of an agent in its composer pill, and steers, stops, and moves them through the mailbox and the control files below.
+The [Pi Rust for Paseo](https://github.com/yannelli/pi-rust-paseo) plugin reads each run's `state.json` to show the runs of an agent in its composer pill, and steers, stops, and moves them through the mailbox and the control files below. Its Pi Rust provider runs pi over ACP and shows every run as a child of the tool call that started it, including workflow runs and nested runs, from the same files.
 
 ### State and control files
 
-Each run directory has `state.json` (version 1), rewritten when the run changes: the run fields of the bus events plus `v`, `runDir`, `asyncDir`, `createdMs`, `finishedMs`, `pid` (the process that writes the file; a gone `pid` with an active status means the writer stopped), `output`, `todo`, and `todoId`. `owner` is the session id (or run id, for a nested run) of the agent that started the run. The extension writes it for runs of its own process, and the runner for detached runs.
+Each run directory has `state.json` (version 1), rewritten when the run changes: the run fields of the bus events (with `toolCallId`, the parent's tool call that started the run, and `workflowName` for a workflow's runs) plus `v`, `runDir`, `asyncDir`, `createdMs`, `finishedMs`, `pid` (the process that writes the file; a gone `pid` with an active status means the writer stopped), `output`, `todo`, and `todoId`. `owner` is the session id (or run id, for a nested run) of the agent that started the run. The extension writes it for runs of its own process, and the runner for detached runs.
 
 Other programs control a run with files:
 

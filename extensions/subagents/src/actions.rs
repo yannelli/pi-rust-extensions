@@ -426,6 +426,17 @@ pub fn call_details(runs: &[Run], mode: &str) -> Value {
     details["results"] = json!(results);
     if let ("single", [run]) = (mode, runs) {
         details["runId"] = json!(run.id);
+        // The edxeth/pi-subagents single-run fields: Paseo reads them before the pi-subagents
+        // shape, which shows no child for a resume that ran in the foreground. Only for a
+        // finished run, so a background call still settles through its directory.
+        if !run.status.is_active() {
+            details["id"] = json!(run.id);
+            details["name"] = json!(run.agent);
+            details["agent"] = json!(run.agent);
+            details["task"] = json!(run.task);
+            details["status"] = json!(run.status);
+            details["sessionFile"] = json!(run.session_file);
+        }
     }
     details
 }

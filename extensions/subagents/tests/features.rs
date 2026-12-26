@@ -201,6 +201,25 @@ async fn steer_reaches_a_running_run_and_resume_continues_its_session() {
         &d.cwd,
     )
     .await;
+    // Paseo shows a child for a foreground resume from the single-run fields.
+    let top = &resumed["result"]["details"];
+    let resumed_id = top["runs"][0]["id"].as_str().unwrap();
+    assert_eq!(
+        (
+            top["id"].as_str(),
+            top["name"].as_str(),
+            top["status"].as_str()
+        ),
+        (Some(resumed_id), Some("build"), Some("completed")),
+        "{top}"
+    );
+    assert!(
+        top["sessionFile"]
+            .as_str()
+            .is_some_and(|f| f.ends_with(".jsonl")),
+        "{top}"
+    );
+    assert_eq!(top["runs"][0]["toolCallId"], "call-1");
     let details = &resumed["result"]["details"]["runs"][0];
     assert_eq!(details["resumedFrom"], id.as_str());
     assert_eq!(details["handle"], "fixer");
@@ -631,6 +650,26 @@ async fn workflows_run_agents_in_parallel_and_pipelines() {
     assert_eq!(status["result"]["gate"], 4);
     assert_eq!(status["result"]["problems"].as_array().unwrap().len(), 1);
     assert_eq!(status["runs"].as_array().unwrap().len(), 4);
+    let first = status["runs"][0].as_str().unwrap();
+    let state: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            d.agent
+                .join("ext/subagents/runs")
+                .join(first)
+                .join("state.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            state["toolCallId"].as_str(),
+            state["workflowName"].as_str(),
+            state["workflow"].as_str()
+        ),
+        (Some("w1"), Some("inline"), status["id"].as_str()),
+        "{state}"
+    );
     let failing = json!({ "toolCallId": "w2", "name": "subagent_workflow", "params": { "script": "await verify('exit 3')" }, "ctx": ctx(&d.cwd) });
     host.request(2, "tool.execute", failing).await;
     let response = host.until_response(2).await;
@@ -1025,6 +1064,11 @@ async fn runs_keep_a_state_file_and_obey_control_files() {
         "{state}"
     );
     assert_eq!(state["handle"], "explore-1");
+    assert_eq!(state["toolCallId"], "c");
+    assert!(
+        response["result"]["details"].get("id").is_none(),
+        "a background call settles through its directory: {response}"
+    );
     std::fs::create_dir_all(dir.join("control")).unwrap();
     std::fs::write(dir.join("control/stop"), "").unwrap();
     let notice = seen_or_next(&mut host, "session.sendMessage", |m| {

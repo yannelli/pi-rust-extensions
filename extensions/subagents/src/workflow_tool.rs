@@ -154,7 +154,17 @@ pub async fn execute_tool(app: App, params: Params, ctx: ToolCtx) -> Result<Tool
                 ctx.cancel_token().child_token()
             };
             let input = params.input.clone().unwrap_or(Value::Null);
-            let (id, handle) = start(&app, &host, source.clone(), input, background, cancel).await;
+            let tool_call = Some(ctx.tool_call_id().to_owned()).filter(|id| !id.is_empty());
+            let (id, handle) = start(
+                &app,
+                &host,
+                source.clone(),
+                input,
+                background,
+                cancel,
+                tool_call,
+            )
+            .await;
             if background {
                 return Ok(ToolResult::text(format!(
                     "Started workflow {} ({id}) in the background; the result arrives as a message.",
@@ -242,6 +252,7 @@ pub async fn run_flag(app: &App, host: &Host, prompt: &str) -> Option<String> {
         input,
         false,
         CancellationToken::new(),
+        None,
     )
     .await;
     let result = handle.await.unwrap_or_else(|err| Err(err.to_string()));

@@ -40,6 +40,10 @@ pub struct Caller {
     pub origin: Origin,
     /// Progress of a foreground call, with its mode.
     pub update: Option<Update>,
+    /// The parent's tool call that started the runs, so clients link each run to it.
+    pub tool_call: Option<String>,
+    /// The name of the workflow whose script started the runs.
+    pub workflow_name: Option<String>,
 }
 
 impl Caller {
@@ -50,6 +54,8 @@ impl Caller {
             cancel: CancellationToken::new(),
             origin,
             update: None,
+            tool_call: None,
+            workflow_name: None,
         }
     }
 }
@@ -133,6 +139,8 @@ pub fn launch(app: &App, caller: &Caller, config: &Config, nesting: &Nesting) ->
         nesting: nesting.clone(),
         trusted: crate::app::project_trusted(host),
         transcripts: config.transcripts,
+        tool_call: caller.tool_call.clone(),
+        workflow_name: caller.workflow_name.clone(),
     }
 }
 

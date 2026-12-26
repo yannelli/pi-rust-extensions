@@ -81,6 +81,9 @@ pub struct RunMeta {
     pub created_ms: u64,
     /// The Todo Tree task the run is assigned to.
     pub todo_id: Option<u64>,
+    /// The parent's tool call that started the run.
+    pub tool_call_id: Option<String>,
+    pub workflow_name: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -120,6 +123,10 @@ pub struct Run {
     pub notes: Vec<String>,
     pub created_ms: u64,
     pub todo_id: Option<u64>,
+    /// The parent's tool call that started the run.
+    pub tool_call_id: Option<String>,
+    /// The name of the workflow that started the run, beside its id in `workflow`.
+    pub workflow_name: Option<String>,
     /// The directory of the background call the run belongs to (`asyncDir`): its first run's
     /// directory, with `status.json`. Empty for a foreground run.
     pub async_dir: PathBuf,
@@ -160,6 +167,8 @@ impl Run {
             notes: Vec::new(),
             created_ms: now_ms(),
             todo_id: None,
+            tool_call_id: None,
+            workflow_name: None,
             async_dir: PathBuf::new(),
             batch_child: false,
         }
@@ -179,6 +188,8 @@ impl Run {
             worktree: meta.worktree.clone(),
             created_ms: meta.created_ms,
             todo_id: meta.todo_id,
+            tool_call_id: meta.tool_call_id.clone(),
+            workflow_name: meta.workflow_name.clone(),
             ..Run::new(&meta.id, &meta.agent, &meta.task, background)
         }
     }
@@ -200,6 +211,8 @@ impl Run {
             worktree: self.worktree.clone(),
             created_ms: self.created_ms,
             todo_id: self.todo_id,
+            tool_call_id: self.tool_call_id.clone(),
+            workflow_name: self.workflow_name.clone(),
         }
     }
 

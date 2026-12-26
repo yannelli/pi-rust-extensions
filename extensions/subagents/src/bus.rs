@@ -66,6 +66,8 @@ pub fn run_json(run: &Run) -> Value {
         "sessionFile": run.session_file,
         "cwd": run.cwd,
         "workflow": run.workflow,
+        "workflowName": run.workflow_name,
+        "toolCallId": run.tool_call_id,
         "resumedFrom": run.resumed_from,
         "worktree": run.worktree,
         "verify": run.progress.verify,

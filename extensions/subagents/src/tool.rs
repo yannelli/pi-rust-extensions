@@ -367,6 +367,8 @@ async fn run(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResult> {
             let text = render::progress_text(runs);
             let _ = update_ctx.update(ToolResult::text(text).details(call_details(runs, mode)));
         })),
+        tool_call: Some(ctx.tool_call_id().to_owned()).filter(|id| !id.is_empty()),
+        workflow_name: None,
     };
     let outcome = match spawn::spawn(&app, caller, request).await {
         Ok(outcome) => outcome,

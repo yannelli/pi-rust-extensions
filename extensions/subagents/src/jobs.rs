@@ -72,6 +72,8 @@ pub struct Launch {
     pub max_children: u32,
     pub trusted: bool,
     pub transcripts: Transcripts,
+    pub tool_call: Option<String>,
+    pub workflow_name: Option<String>,
 }
 
 /// A run with its directory, its files, and its command, ready to wait for its pool.
@@ -236,6 +238,8 @@ pub async fn prepare(
     run.thinking = spec.thinking.clone();
     run.resumed_from = job.resume.as_ref().map(|meta| meta.id.clone());
     run.workflow = job.workflow.clone();
+    run.workflow_name = job.workflow.as_ref().and(launch.workflow_name.clone());
+    run.tool_call_id = launch.tool_call.clone();
     run.worktree = worktree.clone();
     run.soft_turns = job.soft_turns;
     run.todo_id = job.todo.as_ref().and(job.todo_id);

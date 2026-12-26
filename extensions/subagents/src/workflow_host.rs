@@ -29,6 +29,10 @@ pub struct WorkflowHost {
     pub cancel: CancellationToken,
     pub depth: u32,
     pub cwd: std::path::PathBuf,
+    /// The `subagent_workflow` tool call that started the workflow.
+    pub tool_call: Option<String>,
+    /// The workflow's name, beside its id in `workflow`.
+    pub name: String,
 }
 
 fn arg(args: &[Val], i: usize) -> Json {
@@ -107,6 +111,8 @@ impl WorkflowHost {
     fn caller(&self) -> Caller {
         let mut caller = Caller::new(&self.host, Origin::Workflow);
         caller.cancel = self.cancel.child_token();
+        caller.tool_call = self.tool_call.clone();
+        caller.workflow_name = Some(self.name.clone());
         caller
     }
 
@@ -300,6 +306,8 @@ impl WorkflowHost {
             cancel: self.cancel.clone(),
             depth: self.depth + 1,
             cwd: self.cwd.clone(),
+            tool_call: self.tool_call.clone(),
+            name: self.name.clone(),
         };
         self.log(&format!("→ workflow {name}"));
         let result = crate::workflow::execute(&mut inner, &source.code, arg(args, 1))

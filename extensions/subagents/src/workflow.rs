@@ -292,6 +292,7 @@ pub async fn start(
     input: Json,
     background: bool,
     cancel: CancellationToken,
+    tool_call: Option<String>,
 ) -> (String, tokio::task::JoinHandle<Result<Json, String>>) {
     let id = format!("wf{}", app.runs.next_id().trim_start_matches("sa"));
     app.workflows.insert(WorkflowRun {
@@ -322,6 +323,8 @@ pub async fn start(
         cancel: cancel.clone(),
         depth: 0,
         cwd: host.cwd(),
+        tool_call,
+        name: source.name.clone(),
     };
     let code = source.code.clone();
     let (app2, host2, id2, name) = (app.clone(), host.clone(), id.clone(), source.name.clone());
@@ -422,6 +425,7 @@ pub async fn start_from_params(
         params["input"].clone(),
         background,
         CancellationToken::new(),
+        None,
     )
     .await;
     if background {
