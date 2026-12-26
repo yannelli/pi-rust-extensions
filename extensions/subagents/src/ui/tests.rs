@@ -61,6 +61,7 @@ pub fn state(f: &Fixture) -> State {
             project: Some(f.project.clone()),
             shared_global: f._root.path().join("agent/agents"),
             shared_project: Some(f._root.path().join("work/.pi/agents")),
+            packages: Vec::new(),
         },
         models: [
             "anthropic/claude-sonnet-4-6",
@@ -72,6 +73,7 @@ pub fn state(f: &Fixture) -> State {
         tools: tools.map(|t| Item::new(t, "")).to_vec(),
         advertise: true,
         context_entries: false,
+        files: crate::ui::settings::Files::default(),
     })
 }
 
@@ -137,7 +139,7 @@ fn list_shows_badges_overrides_model_and_exposure() {
     );
     assert!(row("fmt-rev").contains("plugin fmt"), "{text}");
     assert!(
-        text.contains("+ New agent") && text.contains("[Agents (5)]"),
+        text.contains("+ New agent") && text.contains("[Agents (6)]"),
         "{text}"
     );
     assert!(text.contains("Layers       built-in → project"), "{text}");
@@ -395,7 +397,29 @@ fn prompt_file_and_runs_tab() {
     keys(&mut s, &[Key::Char('a')]);
     assert!(screen(&s, 140).contains("Runs of all agents"));
     keys(&mut s, &[Key::Tab]);
+    assert_eq!(s.tab, Tab::Settings, "tab goes Agents, Runs, Settings");
+    for width in [40, 140] {
+        let rendered =
+            crate::ui::view::render(&s, &crate::ui::paint::Paint::default(), &[], width, 30);
+        assert!(rendered.len() <= 30, "{width}: {} lines", rendered.len());
+        assert!(
+            rendered
+                .iter()
+                .all(|l| pi_ext_sdk::style::visible_width(l) <= width),
+            "{width}: {rendered:?}"
+        );
+    }
+    let settings = screen(&s, 140);
+    assert!(
+        settings.contains("[Settings]")
+            && settings.contains("Features")
+            && settings.contains("Workflows"),
+        "{settings}"
+    );
+    keys(&mut s, &[Key::Tab]);
     assert_eq!(s.tab, Tab::Agents);
+    keys(&mut s, &[Key::BackTab]);
+    assert_eq!(s.tab, Tab::Settings);
     assert_eq!(keys(&mut s, &[Key::Char('q')]), Effect::Close);
 }
 
@@ -417,5 +441,5 @@ fn search_filters_the_list() {
         "name matches first, then descriptions"
     );
     keys(&mut s, &[Key::Escape]);
-    assert_eq!(s.visible().len(), 5);
+    assert_eq!(s.visible().len(), 6);
 }

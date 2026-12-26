@@ -4,7 +4,7 @@
 use pi_ext_sdk::style;
 
 use crate::agent::Source;
-use crate::runs::{Run, Status};
+use crate::runs::Run;
 use crate::ui::draft::{Draft, FIELDS, Field};
 use crate::ui::flows::{Modal, TextThen};
 use crate::ui::form::detail_lines;
@@ -26,6 +26,15 @@ pub fn render(
     let mut lines = vec![header(state, paint, runs, width), paint.rule(width)];
     let body = rows.saturating_sub(5).max(10);
     match state.tab {
+        Tab::Settings => {
+            lines.extend(
+                state
+                    .settings
+                    .render(paint, width, body)
+                    .into_iter()
+                    .take(body),
+            );
+        }
         Tab::Runs => {
             let shown = state.shown_runs(runs);
             let scope = match &state.runs_agent {
@@ -65,7 +74,7 @@ pub fn render(
 }
 
 fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {
-    let running = runs.iter().filter(|r| r.status == Status::Running).count();
+    let running = runs.iter().filter(|r| r.status.is_active()).count();
     let tab = |label: &str, on: bool| {
         if on {
             style::bold(&paint.accent(&format!("[{label}]")))
@@ -79,12 +88,13 @@ fn header(state: &State, paint: &Paint, runs: &[Run], width: usize) -> String {
         "Runs".to_owned()
     };
     let tabs = format!(
-        "{}  {}",
+        "{}  {}  {}",
         tab(
             &format!("Agents ({})", state.entries.len()),
             state.tab == Tab::Agents
         ),
-        tab(&runs_label, state.tab == Tab::Runs)
+        tab(&runs_label, state.tab == Tab::Runs),
+        tab("Settings", state.tab == Tab::Settings)
     );
     paint.header("Subagents", &tabs, width)
 }
@@ -97,6 +107,7 @@ pub fn badge(entry: &Entry, paint: &Paint) -> String {
         (None, Source::Project) => paint.fg("success", &text),
         (None, Source::Global) => paint.fg("info", &text),
         (None, Source::Builtin) => paint.muted(&text),
+        (None, Source::Package) => paint.fg("warning", &text),
     }
 }
 
@@ -167,6 +178,9 @@ fn row_text(state: &State, entry: &Entry, paint: &Paint, name_w: usize, badge_w:
 }
 
 pub fn status_line(state: &State, paint: &Paint, width: usize) -> String {
+    if state.tab == Tab::Settings {
+        return style::truncate(&state.settings.status(paint), width);
+    }
     let text = match &state.message {
         Some((Level::Ok, text)) => paint.fg("success", &format!(" ✓ {text}")),
         Some((Level::Error, text)) => paint.fg("error", &format!(" ✗ {text}")),
@@ -221,6 +235,7 @@ fn key_hints(state: &State) -> Vec<(&'static str, &'static str)> {
         };
     }
     match (state.tab, state.focus) {
+        (Tab::Settings, _) => state.settings.hints(),
         (Tab::Runs, _) if state.runs.detail.is_some() => {
             vec![
                 ("↑↓", "scroll"),

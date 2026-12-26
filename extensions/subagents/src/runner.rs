@@ -12,9 +12,10 @@ use std::time::Duration;
 use tokio::task::JoinSet;
 
 use crate::call::{self, Report, RunReport};
-use crate::exec;
+use crate::exec::{self, Gates, Sink};
+use crate::gates::WrapUp;
 use crate::runs::{Runs, Status};
-use crate::store;
+use crate::{jobs, pool, store};
 
 pub const DETACH_FLAG: &str = "--detach";
 pub const RUNNER_FLAG: &str = "--runner";
@@ -115,12 +116,14 @@ async fn serve(dir: PathBuf) -> ExitCode {
     let mut next = 0;
     write_report(&dir, &runs, call::STATE_FILE);
     let mut written = call::now_ms();
+    let root = dir.parent().unwrap_or(&dir).to_owned();
+    let mut states = store::StateFiles::default();
     loop {
         for (index, run) in call.runs.iter().enumerate() {
-            let running = runs
-                .get(&run.id)
-                .is_some_and(|r| r.status == Status::Running);
-            if !running || !call::stop_requested(&dir, &run.id) {
+            let active = runs.get(&run.id).is_some_and(|r| r.status.is_active());
+            let stop =
+                call::stop_requested(&dir, &run.id) || store::take_control(&root, &run.id, "stop");
+            if !active || !stop {
                 continue;
             }
             runs.cancel(&run.id);
@@ -129,26 +132,78 @@ async fn serve(dir: PathBuf) -> ExitCode {
                 ended.store(true, Ordering::SeqCst);
             }
         }
-        // The runs start in call order, `maxParallel` at a time.
-        while next < call.runs.len() && children.len() < call.max_parallel.max(1) {
+        // The runs start in call order: each one when the session has a free background slot,
+        // or `maxParallel` at a time for a call without slots.
+        while next < call.runs.len() {
             let run = &call.runs[next];
-            next += 1;
             let Some(cancel) = runs
                 .get(&run.id)
-                .filter(|r| r.status == Status::Running)
+                .filter(|r| r.status.is_active())
                 .map(|r| r.cancel)
             else {
+                next += 1;
                 continue;
             };
+            let slot = match &call.slots {
+                Some(slots) => match pool::try_slot(slots, call.max_background) {
+                    Ok(Some(slot)) => Some(slot),
+                    Ok(None) => break,
+                    Err(err) => {
+                        pi_ext_sdk::warn!("background slots unavailable ({err}); not limiting");
+                        None
+                    }
+                },
+                None if children.len() >= call.max_parallel.max(1) => break,
+                None => None,
+            };
+            next += 1;
+            runs.start(&run.id);
+            changed.store(true, Ordering::SeqCst);
             let (runs, changed, ended) = (runs.clone(), changed.clone(), ended.clone());
-            let (id, spec) = (run.id.clone(), run.spec.clone());
+            let run = run.clone();
+            let mailbox = call.mailbox.clone();
             let run_dir = run.session_file.parent().unwrap_or(&dir).to_owned();
+            let run_dir = if run.meta.is_some() {
+                dir.parent()
+                    .map_or(run_dir.clone(), |root| root.join(&run.id))
+            } else {
+                run_dir
+            };
             children.spawn(async move {
+                let _slot = slot;
+                let gates = Gates {
+                    verify: run.verify.clone(),
+                    wrap_up: match (run.soft_turns, mailbox) {
+                        (Some(soft), Some(mailbox)) if run.grace_turns > 0 => Some(WrapUp {
+                            mailbox,
+                            run_id: run.id.clone(),
+                            soft_turns: soft,
+                            grace_turns: run.grace_turns,
+                            sent: false,
+                        }),
+                        _ => None,
+                    },
+                };
                 let mut on_effect = |_| changed.store(true, Ordering::SeqCst);
-                let status =
-                    exec::execute_to_files(&spec, &runs, &id, &cancel, &run_dir, &mut on_effect)
-                        .await;
-                runs.finish(&id, status, usize::MAX);
+                let mut status = exec::run_job(
+                    &run.spec,
+                    &runs,
+                    &run.id,
+                    &cancel,
+                    Sink::Files(&run_dir),
+                    gates,
+                    &mut on_effect,
+                )
+                .await;
+                if let Some(meta) = &run.meta {
+                    if let Some(tree) = &meta.worktree {
+                        status = jobs::commit_worktree(&runs, &run.id, tree, meta, status).await;
+                    }
+                    if let Some(cwd) = &run.transcripts {
+                        jobs::save_transcript(cwd, meta);
+                    }
+                }
+                runs.finish(&run.id, status, usize::MAX);
                 ended.store(true, Ordering::SeqCst);
             });
         }
@@ -159,6 +214,7 @@ async fn serve(dir: PathBuf) -> ExitCode {
         let beat = call::now_ms().saturating_sub(written) >= call::HEARTBEAT.as_millis() as u64;
         if changed.swap(false, Ordering::SeqCst) || beat {
             write_report(&dir, &runs, call::STATE_FILE);
+            states.write(&root, &runs.all());
             written = call::now_ms();
         }
         if next == call.runs.len() && children.is_empty() {
@@ -170,6 +226,7 @@ async fn serve(dir: PathBuf) -> ExitCode {
         }
     }
     store::write_status(&dir, &runs.all());
+    states.write(&root, &runs.all());
     write_report(&dir, &runs, call::STATE_FILE);
     write_report(&dir, &runs, call::RESULT_FILE);
     ExitCode::SUCCESS

@@ -1,11 +1,11 @@
-//! Agent definitions: built-in defaults, then `<agentDir>/agents/*.md`,
-//! `<agentDir>/ext/subagents/agents/*.md`, `<cwd>/.pi/agents/*.md`, and
+//! Agent definitions: built-in defaults, then the agents of installed pi packages, then
+//! `<agentDir>/agents/*.md`, `<agentDir>/ext/subagents/agents/*.md`, `<cwd>/.pi/agents/*.md`, and
 //! `<cwd>/.pi/ext/subagents/agents/*.md`. Later layers override earlier ones per field.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use crate::agent::{AgentDef, AgentPatch, PromptMode, Source};
+use crate::agent::{AgentDef, AgentPatch, Source};
 use crate::defaults::builtin_agents;
 use crate::frontmatter::Frontmatter;
 
@@ -32,6 +32,8 @@ pub struct Layers {
     /// agents. Each loads before the native folder of its scope.
     pub shared_global: PathBuf,
     pub shared_project: Option<PathBuf>,
+    /// Agent files of installed packages, ranked below the user's files.
+    pub packages: Vec<crate::packages::PackageFile>,
 }
 
 impl Layers {
@@ -42,6 +44,7 @@ impl Layers {
             project: project_base.map(project_agents_dir),
             shared_global: agent_dir.join("agents"),
             shared_project: project_base.map(shared_project_dir),
+            packages: Vec::new(),
         }
     }
 
@@ -49,13 +52,24 @@ impl Layers {
         match source {
             Source::Global => Some(&self.global),
             Source::Project => self.project.as_deref(),
-            Source::Builtin => None,
+            Source::Builtin | Source::Package => None,
         }
     }
 }
 
 pub fn load(layers: &Layers) -> Vec<AgentDef> {
     let mut agents = builtin_agents();
+    for file in &layers.packages {
+        if let Ok(content) = std::fs::read_to_string(&file.path) {
+            merge_file(&mut agents, &file.path, &content, Source::Package);
+            if let Some(agent) = agents
+                .iter_mut()
+                .find(|a| a.files.last() == Some(&file.path))
+            {
+                agent.package = Some(file.package.clone());
+            }
+        }
+    }
     merge_dir(&mut agents, &layers.shared_global, Source::Global);
     merge_dir(&mut agents, &layers.global, Source::Global);
     for dir in [&layers.shared_project, &layers.project]
@@ -84,8 +98,8 @@ pub fn merge_dir(agents: &mut Vec<AgentDef>, dir: &Path, source: Source) {
 pub fn merge_file(agents: &mut Vec<AgentDef>, path: &Path, content: &str, source: Source) {
     let fm = Frontmatter::parse(content);
     let patch = AgentPatch::from_frontmatter(&fm);
-    if let Some(raw) = &patch.bad_exposure {
-        warn_bad_exposure(path, raw);
+    for raw in &patch.invalid {
+        warn_invalid(path, raw);
     }
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let name = patch.name.clone().unwrap_or_else(|| stem.to_owned());
@@ -97,42 +111,53 @@ pub fn merge_file(agents: &mut Vec<AgentDef>, path: &Path, content: &str, source
     let agent = match index {
         Some(index) => &mut agents[index],
         None => {
-            agents.push(AgentDef {
-                name: name.clone(),
-                description: String::new(),
-                prompt: String::new(),
-                tools: None,
-                builtin_tools: false,
-                disallowed_tools: Vec::new(),
-                model: None,
-                thinking: None,
-                max_turns: None,
-                prompt_mode: PromptMode::Append,
-                exposure: None,
-                source,
-                builtin: false,
-                files: Vec::new(),
-            });
+            agents.push(AgentDef::new(&name, source));
             agents.last_mut().expect("pushed")
         }
     };
     patch.apply(agent);
-    agent.source = source;
+    // A user file over a package agent makes it the user's agent; a package never takes over a
+    // built-in's source label.
+    if source != Source::Package || !agent.builtin {
+        agent.source = source;
+    }
+    if source != Source::Package {
+        agent.package = None;
+    }
     agent.files.push(path.to_owned());
 }
 
 /// Warns once per file and value; agent files load again for each prompt.
-fn warn_bad_exposure(path: &Path, raw: &str) {
+fn warn_invalid(path: &Path, raw: &str) {
     static WARNED: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
     let key = (path.to_owned(), raw.to_owned());
     let mut warned = WARNED.lock().unwrap_or_else(|e| e.into_inner());
     if !warned.contains(&key) {
         pi_ext_sdk::warn!(
-            "subagents: {}: exposure must be direct or deferred, not {raw:?}; ignoring it",
+            "subagents: {}: ignoring the invalid value {raw:?}",
             path.display()
         );
         warned.push(key);
     }
+}
+
+/// Copies a package agent's file into `dir` so the user can change it; the copy then overrides
+/// the package agent.
+pub fn eject(agent: &AgentDef, dir: &Path) -> std::io::Result<PathBuf> {
+    let source = agent
+        .files
+        .first()
+        .ok_or_else(|| std::io::Error::other(format!("{} has no file to eject", agent.name)))?;
+    let text = std::fs::read_to_string(source)?;
+    let target = dir.join(format!("{}.md", agent.name));
+    if target.exists() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            format!("{} exists", target.display()),
+        ));
+    }
+    write_atomic(&target, &text)?;
+    Ok(target)
 }
 
 /// Lowercase letters, digits, `-` and `_`; other characters become `-`.

@@ -66,7 +66,9 @@ impl Field {
             Field::Description => {
                 "When to use the agent. The parent model reads it to pick an agent, so say what it is for."
             }
-            Field::Model => "provider/id, or inherit to use the session model and thinking level.",
+            Field::Model => {
+                "provider/id or a short name such as sonnet, or inherit to use the session model and thinking level."
+            }
             Field::Thinking => "←→ cycles the thinking level. inherit keeps the session level.",
             Field::Tools => {
                 "Choose tools or all. Delegation with subagent requires a Todo Tree assignment."
@@ -309,12 +311,18 @@ impl Draft {
         if let Some(model) = &v.model
             && model
                 .split_once('/')
-                .is_none_or(|(p, id)| p.trim().is_empty() || id.trim().is_empty())
+                .is_some_and(|(p, id)| p.trim().is_empty() || id.trim().is_empty())
         {
             add(
                 true,
                 Field::Model,
                 format!("Model {model:?} is not provider/id."),
+            );
+        } else if let Some(model) = v.model.as_ref().filter(|m| !m.contains('/')) {
+            add(
+                false,
+                Field::Model,
+                format!("Model {model:?} resolves among the available models at each run."),
             );
         }
         let turns = v.max_turns.trim();

@@ -11,8 +11,111 @@ use tokio::process::{Child, Command};
 
 use crate::call::{EVENTS_FILE, STDERR_FILE};
 use crate::command::ChildSpec;
+use crate::gates::{self, Verify, VerifyResult, WrapUp};
 use crate::runs::{Runs, Status};
 use crate::stream::Effect;
+
+/// pi's exit code when a run limit stopped the run.
+const EXIT_RUN_LIMIT: i32 = 3;
+/// pi's exit code when the answer does not match `--output-schema`.
+const EXIT_SCHEMA: i32 = 4;
+
+/// Where the child's output goes.
+#[derive(Debug, Clone, Copy)]
+pub enum Sink<'a> {
+    /// Pipes read by this process.
+    Pipe,
+    /// Files in the run directory, for a detached runner.
+    Files(&'a Path),
+}
+
+/// Removes the scoped variables of this process from a child's env, then sets the child's own.
+fn set_env(command: &mut Command, spec: &ChildSpec) {
+    for key in crate::command::SCOPED_ENV {
+        command.env_remove(key);
+    }
+    command.envs(spec.env.iter().map(|(k, v)| (k, v)));
+}
+
+/// The checks of one run.
+#[derive(Debug, Clone, Default)]
+pub struct Gates {
+    pub verify: Option<Verify>,
+    pub wrap_up: Option<WrapUp>,
+}
+
+/// Runs the child, then the verification command; while it fails and retries remain, the child
+/// continues its session with the failure. The wrap-up warning goes out at the soft turn limit.
+pub async fn run_job(
+    spec: &ChildSpec,
+    runs: &Runs,
+    id: &str,
+    cancel: &CancellationToken,
+    sink: Sink<'_>,
+    mut gates: Gates,
+    on_effect: &mut (dyn FnMut(Effect) + Send),
+) -> Status {
+    let mut spec = spec.clone();
+    let mut attempts = 0;
+    loop {
+        let mut wrap = gates.wrap_up.take();
+        let mut watch = |effect: Effect| {
+            if let (Effect::Turn(done), Some(wrap)) = (&effect, wrap.as_mut())
+                && wrap.on_turn(*done)
+            {
+                runs.update(id, |run| run.wrap_up_sent = true);
+            }
+            on_effect(effect);
+        };
+        let status = match sink {
+            Sink::Pipe => execute(&spec, runs, id, cancel, &mut watch).await,
+            Sink::Files(dir) => execute_to_files(&spec, runs, id, cancel, dir, &mut watch).await,
+        };
+        gates.wrap_up = wrap;
+        let Some(verify) = gates.verify.clone().filter(|_| status == Status::Completed) else {
+            return status;
+        };
+        attempts += 1;
+        let timeout = Duration::from_secs(verify.timeout_secs.max(1));
+        let (code, output) = tokio::select! {
+            result = gates::run_command(&verify.command, &spec.cwd, timeout) => result,
+            () = cancel.cancelled() => return Status::Cancelled,
+        };
+        let passed = code == Some(0);
+        let result = VerifyResult {
+            command: verify.command.clone(),
+            passed,
+            attempts,
+            code,
+            output: output.clone(),
+        };
+        runs.update(id, |run| run.progress.verify = Some(result));
+        on_effect(Effect::Changed);
+        if passed {
+            return Status::Completed;
+        }
+        if attempts > verify.retries {
+            let message = format!(
+                "verification `{}` still fails after {attempts} checks",
+                verify.command
+            );
+            runs.update(id, |run| run.progress.error = Some(message));
+            return Status::Failed;
+        }
+        spec = spec.with_task(&gates::follow_up(&verify, code, &output));
+    }
+}
+
+impl ChildSpec {
+    /// The same command with another task: pi continues the session file of `--session`.
+    pub fn with_task(&self, task: &str) -> ChildSpec {
+        let mut next = self.clone();
+        if let Some(last) = next.args.last_mut() {
+            *last = task.to_owned();
+        }
+        next
+    }
+}
 
 const STDERR_CAP: usize = 16 * 1024;
 const KILL_GRACE: Duration = Duration::from_secs(1);
@@ -32,9 +135,9 @@ pub async fn execute(
 ) -> Status {
     runs.update(id, |run| run.model = spec.model.clone());
     let mut command = Command::new(&spec.program);
+    set_env(&mut command, spec);
     command
         .args(&spec.args)
-        .envs(spec.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&spec.cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -104,12 +207,16 @@ pub async fn execute_to_files(
 ) -> Status {
     runs.update(id, |run| run.model = spec.model.clone());
     let (events, stderr) = (dir.join(EVENTS_FILE), dir.join(STDERR_FILE));
-    let files = std::fs::create_dir_all(dir).and_then(|()| {
-        Ok((
-            std::fs::File::create(&events)?,
-            std::fs::File::create(&stderr)?,
-        ))
-    });
+    // A follow-up run of the same run adds to the files; its tail starts at their end.
+    let start = std::fs::metadata(&events).map_or(0, |meta| meta.len());
+    let append = |path: &Path| {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+    };
+    let files =
+        std::fs::create_dir_all(dir).and_then(|()| Ok((append(&events)?, append(&stderr)?)));
     let (stdout_file, stderr_file) = match files {
         Ok(files) => files,
         Err(err) => {
@@ -119,9 +226,9 @@ pub async fn execute_to_files(
         }
     };
     let mut command = Command::new(&spec.program);
+    set_env(&mut command, spec);
     command
         .args(&spec.args)
-        .envs(spec.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&spec.cwd)
         .stdin(Stdio::null())
         .stdout(stdout_file)
@@ -138,7 +245,10 @@ pub async fn execute_to_files(
             return Status::Failed;
         }
     };
-    let mut tail = Tail::default();
+    let mut tail = Tail {
+        offset: start,
+        partial: Vec::new(),
+    };
     let exit = loop {
         tail.read(&events, &mut |line| fold(runs, id, line, on_effect));
         tokio::select! {
@@ -215,19 +325,25 @@ fn read_tail(path: &Path, cap: usize) -> String {
     text.trim_start_matches('\u{fffd}').to_owned()
 }
 
-/// `Completed` for exit code 0 without a model error, else `Failed`.
+/// `Completed` for exit code 0 without a model error, and for a run that a run limit stopped
+/// (its partial answer counts); else `Failed`.
 fn exit_status(runs: &Runs, id: &str, exit: std::io::Result<std::process::ExitStatus>) -> Status {
     let code = exit.ok().and_then(|status| status.code());
-    let failed = runs
+    let (failed, limited) = runs
         .update(id, |run| {
             run.exit_code = code;
-            run.progress.error.is_some()
+            if code == Some(EXIT_SCHEMA) && run.progress.error.is_none() {
+                run.progress.error = Some("the answer does not match the output schema".into());
+            }
+            (run.progress.error.is_some(), run.progress.limit.is_some())
         })
-        .unwrap_or(true);
-    if failed || code != Some(0) {
+        .unwrap_or((true, false));
+    if failed {
         Status::Failed
-    } else {
+    } else if code == Some(0) || (code == Some(EXIT_RUN_LIMIT) && limited) {
         Status::Completed
+    } else {
+        Status::Failed
     }
 }
 
@@ -290,7 +406,38 @@ fn group_signal_command(signal: &str, pid: u32) -> std::process::Command {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::group_signal_command;
+    use super::{ChildSpec, Command, group_signal_command, set_env};
+
+    #[tokio::test]
+    async fn children_get_their_own_scope_and_none_of_this_process() {
+        let spec = ChildSpec {
+            program: "sh".into(),
+            args: vec![
+                "-c".into(),
+                "env | grep -E '^PI_(TODO|SUBAGENT)' | sort".into(),
+            ],
+            env: vec![("PI_SUBAGENT_RUN_ID".into(), "child".into())],
+            cwd: std::env::temp_dir(),
+            model: None,
+            thinking: None,
+        };
+        let mut command = Command::new(&spec.program);
+        // The parent's own scope, as an assigned delegating child has it.
+        for (key, value) in [
+            ("PI_TODO_TREE_SESSION", "s"),
+            ("PI_TODO_TREE_ROOTS", "4"),
+            ("PI_SUBAGENT_ALLOWED", "explore"),
+            ("PI_SUBAGENT_RUN_ID", "parent"),
+        ] {
+            command.env(key, value);
+        }
+        set_env(&mut command, &spec);
+        let output = command.args(&spec.args).output().await.unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "PI_SUBAGENT_RUN_ID=child\n"
+        );
+    }
 
     #[test]
     fn process_group_signals_terminate_option_parsing() {

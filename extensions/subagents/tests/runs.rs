@@ -84,15 +84,21 @@ async fn foreground_run_streams_and_inherits_model() {
     assert_eq!(scopes.last().unwrap()["status"], "completed");
     assert!(scopes.iter().all(|s| s["scope"] == id));
 
-    let lifecycle: Vec<Value> = host
-        .seen_of("events.emit")
-        .into_iter()
-        .filter(|e| {
-            e["channel"]
-                .as_str()
-                .is_some_and(|c| c.starts_with("subagents:"))
-        })
-        .collect();
+    let lifecycle_of = |host: &TestHost| -> Vec<Value> {
+        host.seen_of("events.emit")
+            .into_iter()
+            .filter(|e| {
+                e["channel"]
+                    .as_str()
+                    .is_some_and(|c| c == "subagents:start" || c == "subagents:stop")
+            })
+            .collect()
+    };
+    // The bus events go out after the tool answers, as pi answers each emit.
+    while lifecycle_of(&host).len() < 2 {
+        host.until_method("events.emit").await;
+    }
+    let lifecycle = lifecycle_of(&host);
     assert_eq!(lifecycle.len(), 2, "{lifecycle:?}");
     assert_eq!(lifecycle[0]["channel"], "subagents:start");
     assert_eq!(
@@ -158,10 +164,13 @@ async fn background_run_reports_with_message_and_widget() {
             l.iter()
                 .any(|x| x.as_str().unwrap_or("").contains("advisor"))
         })));
-    assert!(
-        widgets.last().unwrap()["lines"].is_null(),
-        "widget clears when runs end"
-    );
+    // A finished run stays in the bar for a few seconds, then the bar clears.
+    loop {
+        let widget = host.until_method("ui.setWidget").await;
+        if widget["key"] == "subagents" && widget["lines"].is_null() {
+            break;
+        }
+    }
     host.finish().await;
 }
 
@@ -243,7 +252,7 @@ async fn parallel_tasks_without_every_session_file_have_no_batch() {
 }
 
 #[tokio::test]
-async fn background_parallel_tasks_have_no_batch() {
+async fn background_parallel_tasks_report_started_children_and_results() {
     let d = dirs(&scripted_events("ok"), 0);
     let mut host = TestHost::start(pi_ext_subagents::extension());
     host.initialize(&d.agent, &d.cwd).await;
@@ -253,20 +262,37 @@ async fn background_parallel_tasks_have_no_batch() {
     let response = host.until_response(1).await;
     let details = &response["result"]["details"];
     assert_eq!(details["mode"], "parallel");
+    // The edxeth/pi-subagents shape that Paseo reads for a call with `tasks`.
+    assert_eq!(details["status"], "started", "{details}");
+    let children = details["children"].as_array().unwrap();
+    let ids: Vec<&str> = children.iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert!(
-        details.get("status").is_none() && details.get("children").is_none(),
+        children.iter().all(|c| c["status"] == "started"),
         "{details}"
     );
-    let message = host.until_method("session.sendMessage").await;
-    let details = &message["details"];
+    let mut results = Vec::new();
+    let notice = loop {
+        let message = host.until_method("session.sendMessage").await;
+        if message["customType"] == "subagent_result" {
+            assert_eq!(message["display"], false);
+            results.push(message["details"]["id"].as_str().unwrap().to_owned());
+            continue;
+        }
+        break message;
+    };
+    results.sort();
+    let mut expected: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+    expected.sort();
+    assert_eq!(
+        results, expected,
+        "one subagent_result per child before the notice"
+    );
+    assert_eq!(notice["customType"], "subagent-notify");
+    let details = &notice["details"];
     for run in details["runs"].as_array().unwrap() {
         let session = std::path::Path::new(run["sessionFile"].as_str().unwrap());
         assert!(session.is_file(), "{}", session.display());
     }
-    assert!(
-        details.get("status").is_none() && details.get("children").is_none(),
-        "{details}"
-    );
     host.finish().await;
 }
 
@@ -278,7 +304,20 @@ async fn schema_lists_no_run_action_and_prepare_drops_it() {
     let tools = init["tools"].as_array().unwrap();
     let tool = tools.iter().find(|t| t["name"] == "subagent").unwrap();
     let action = &tool["parameters"]["properties"]["action"];
-    assert_eq!(action["enum"], json!(["list", "status", "stop"]));
+    assert_eq!(
+        action["enum"],
+        json!([
+            "list",
+            "status",
+            "output",
+            "steer",
+            "stop",
+            "resume",
+            "background",
+            "schedules",
+            "unschedule"
+        ])
+    );
     assert_eq!(action["description"], "Omit to run `task` or `tasks`");
     assert_eq!(tool["prepareArguments"], true);
     let cases = [
@@ -342,7 +381,7 @@ async fn stopped_background_run_updates_status_and_notifies() {
     let session = details["runs"][0]["sessionFile"].clone();
     assert_eq!(
         status_file(&dir),
-        json!({ "state": "running", "steps": [{ "agent": "explore", "status": "running", "sessionFile": session }] })
+        json!({ "state": "running", "steps": [{ "agent": "explore", "status": "queued", "sessionFile": session }] })
     );
     host.request(
         2,
@@ -460,15 +499,28 @@ async fn unknown_agent_and_prompt_section() {
     let mut host = TestHost::start(pi_ext_subagents::extension());
     host.initialize(&d.agent, &d.cwd).await;
     let params = json!({ "agent": "nope", "task": "x" });
-    host.request(1, "tool.execute", execute(params, &d.cwd))
+    host.request(1, "tool.execute", execute(params.clone(), &d.cwd))
         .await;
     let response = host.until_response(1).await;
+    let text = response["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("[Unknown agent \"nope\"; used general-purpose]"),
+        "{text}"
+    );
+    let config_file = d.agent.join("ext/subagents.json");
+    let mut config: Value =
+        serde_json::from_str(&std::fs::read_to_string(&config_file).unwrap()).unwrap();
+    config["unknownAgent"] = json!("fail");
+    std::fs::write(&config_file, config.to_string()).unwrap();
+    host.request(9, "tool.execute", execute(params, &d.cwd))
+        .await;
+    let response = host.until_response(9).await;
     assert_eq!(response["result"]["isError"], true);
     assert!(
         response["result"]["content"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("Available: explore, build, advisor, seo")
+            .contains("Available: explore, build, advisor, general-purpose, seo")
     );
     let event = json!({ "type": "before_agent_start", "prompt": "hi",
         "systemPromptOptions": { "sections": {}, "selectedTools": ["read", "subagent"] } });

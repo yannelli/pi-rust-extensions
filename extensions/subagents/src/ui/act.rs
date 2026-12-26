@@ -26,7 +26,12 @@ impl State {
             self.message = Some((Level::Info, "No changes to save.".into()));
             return true;
         }
-        let top = self.selected().and_then(Entry::top).and_then(Path::parent);
+        // A package agent's file is the package's: changes go to a user override.
+        let top = self
+            .selected()
+            .filter(|e| !e.def.read_only())
+            .and_then(Entry::top)
+            .and_then(Path::parent);
         match (top.map(PathBuf::from), &self.setup.layers.project) {
             (Some(dir), _) => self.save_to(&dir),
             (None, Some(_)) => {
@@ -77,6 +82,18 @@ impl State {
     }
 
     pub fn edit_file(&mut self) -> Effect {
+        if let Some(package) = self
+            .selected()
+            .filter(|e| e.def.read_only())
+            .and_then(|e| e.def.package.clone())
+        {
+            let name = self
+                .selected()
+                .map(|e| e.def.name.clone())
+                .unwrap_or_default();
+            self.err(format!("The {package} package owns {name}. Eject it with /agents eject {name}, or copy it (c)."));
+            return Effect::None;
+        }
         let Some(path) = self.selected().and_then(Entry::top).map(PathBuf::from) else {
             self.err("No file yet: change a field and save (s) to create one.");
             return Effect::None;
@@ -116,7 +133,7 @@ impl State {
         if self.runs.detail.is_none() {
             match key {
                 Key::Tab | Key::BackTab => {
-                    self.tab = Tab::Agents;
+                    self.tab = self.tab.next(if *key == Key::Tab { 1 } else { -1 });
                     return Effect::None;
                 }
                 Key::Char('a') if self.runs_agent.is_some() => {

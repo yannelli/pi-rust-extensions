@@ -144,3 +144,40 @@ fn real_child_writes_its_session_file() {
         "{session}"
     );
 }
+
+#[test]
+fn workflow_tool_registers_at_startup_and_runs_agents() {
+    if pi_bin_or_skip().is_none() {
+        return;
+    }
+    let fake_dir = TempDir::new().unwrap();
+    let fake = common::fake_pi(
+        fake_dir.path(),
+        &common::scripted_events("main is in src/main.rs"),
+        0,
+    );
+    let script = "const [a, b] = await parallel([job('explore', 'Find main'), job('Advisor', 'Review')]);\nreturn { a: a.output, ok: [a.ok, b.ok] };";
+    let output = Run::new(cargo_bin("pi-rust-ext", "pi-rust-ext"))
+        .args(["subagents"])
+        .env("PI_BIN", fake.display().to_string())
+        .turns([
+            Turn::tool_call("subagent_workflow", json!({ "script": script })),
+            Turn::text("Done."),
+        ])
+        .prompt("Find main")
+        .run()
+        .unwrap();
+    assert!(output.status.success(), "{}", output.stderr);
+    let results = output.tool_results("subagent_workflow");
+    assert_eq!(
+        results.len(),
+        1,
+        "the tool exists in the real host: {}",
+        output.stderr
+    );
+    let details = &results[0]["result"]["details"];
+    assert_eq!(details["status"], "completed", "{details}");
+    assert_eq!(details["result"]["a"], "main is in src/main.rs");
+    assert_eq!(details["result"]["ok"], json!([true, true]));
+    assert_eq!(output.final_text(), "Done.");
+}

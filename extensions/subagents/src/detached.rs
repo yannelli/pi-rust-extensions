@@ -13,12 +13,13 @@ use crate::actions::{NOTIFY_TYPE, notify_message, wake_data};
 use crate::app::App;
 use crate::call::{self, Call, CallRun, Claim, Claimed, Report, RunReport};
 use crate::jobs::{
-    Job, Launch, START_CHANNEL, STOP_CHANNEL, TODO_SCOPE_CHANNEL, scope_payload, start_payload,
-    stop_payload,
+    Launch, Prepared, START_CHANNEL, STOP_CHANNEL, TODO_SCOPE_CHANNEL, scope_payload,
+    start_payload, stop_payload,
 };
 use crate::messaging::WAKE_CHANNEL;
 use crate::runner::DETACH_FLAG;
 use crate::runs::{Run, Status};
+use crate::spawn::Caller;
 use crate::store;
 
 const TICK: Duration = Duration::from_millis(500);
@@ -37,65 +38,77 @@ const RETRY_MAX: Duration = Duration::from_secs(30);
 const LOST_AFTER: Duration = Duration::from_secs(10);
 const RUNNER_STOPPED: &str = "the background runner stopped before the run finished";
 
-/// Starts `jobs` as one detached call: run directories, the first `status.json`, `call.json`,
-/// then `pi-rust-ext subagents --detach`. `None` when the session has no id, the extension does
-/// not run from the `pi-rust-ext` binary, or the runner does not start; the caller then runs the
-/// jobs in this process.
+/// Starts the prepared runs as one detached call: `call.json`, then `pi-rust-ext subagents
+/// --detach`. Gives the runs back when the session has no id, the extension does not run from
+/// the `pi-rust-ext` binary, or the runner does not start; the caller then runs them in this
+/// process.
 pub async fn launch(
     app: &App,
-    ctx: &ToolCtx,
+    caller: &Caller,
     launch: &Launch,
-    jobs: &[Job],
+    prepared: Vec<Prepared>,
     mode: &str,
-) -> Option<Vec<String>> {
-    let exe = app.runner.clone()?;
-    let snapshot = ctx.snapshot();
-    let session_id = snapshot.session_id.clone().filter(|id| !id.is_empty())?;
-    let host = ctx.host();
-    let mut runs: Vec<CallRun> = Vec::new();
-    for job in jobs {
-        let id = match store::claim_run_dir(&launch.runs_root, || app.runs.next_id()) {
-            Ok(id) => id,
-            Err(err) => {
-                pi_ext_sdk::warn!("cannot make a run directory: {err}");
-                discard(&launch.runs_root, &runs);
-                return None;
+) -> std::result::Result<(), Vec<Prepared>> {
+    let Some(exe) = app.runner.clone() else {
+        return Err(prepared);
+    };
+    let snapshot = &caller.snapshot;
+    let Some(session_id) = snapshot.session_id.clone().filter(|id| !id.is_empty()) else {
+        return Err(prepared);
+    };
+    let host = &caller.host;
+    let transcripts = launch.transcripts == crate::config::Transcripts::Project && launch.trusted;
+    let runs: Vec<CallRun> = prepared
+        .iter()
+        .map(|p| {
+            let run = app.runs.get(&p.id);
+            CallRun {
+                id: p.id.clone(),
+                agent: p.meta.agent.clone(),
+                task: p.meta.task.clone(),
+                session_file: p.meta.session_file.clone(),
+                spec: p.spec.clone(),
+                meta: Some(p.meta.clone()),
+                verify: p.gates.verify.clone(),
+                soft_turns: p.gates.wrap_up.as_ref().map(|w| w.soft_turns),
+                grace_turns: launch.grace_turns,
+                transcripts: transcripts.then(|| p.meta.cwd.clone()),
+                notes: run.map(|r| r.notes).unwrap_or_default(),
             }
-        };
-        let session_file = store::session_file(&launch.runs_root, &id);
-        let spec = job.spec(launch, &id, &session_file);
-        let (agent, task) = (job.agent.name.clone(), job.task.clone());
-        runs.push(CallRun {
-            id,
-            agent,
-            task,
-            session_file,
-            spec,
-        });
-    }
+        })
+        .collect();
     let call = Call {
         version: call::VERSION,
         session_id,
         session_file: snapshot.session_file.clone(),
         mode: mode.to_owned(),
         created_ms: call::now_ms(),
-        max_parallel: app.config(host).max_parallel,
+        max_parallel: launch.max_background,
         runs,
+        slots: Some(launch.slots.clone()),
+        max_background: launch.max_background,
+        mailbox: Some(crate::messaging::mailbox_root(&launch.agent_dir)),
+        async_dir: prepared.first().map(|p| launch.runs_root.join(&p.id)),
     };
-    let dir = launch.runs_root.join(call.async_id());
-    let table = call.runs(None);
-    store::write_status(&dir, &table);
+    let dir = call.dir();
+    store::write_status(&dir, &call.runs(None));
     if let Err(err) = start_runner(&exe, &dir, &call).await {
         pi_ext_sdk::warn!("cannot start the subagents runner, so the runs stay in pi: {err}");
-        discard(&launch.runs_root, &call.runs);
-        return None;
+        let _ = std::fs::remove_file(dir.join(call::CALL_FILE));
+        return Err(prepared);
     }
     let mut events = Vec::new();
-    for run in table {
+    for run in &call.runs {
+        app.runs.update(&run.id, |known| {
+            known.detached = true;
+            known.async_dir.clone_from(&dir);
+        });
         events.push((START_CHANNEL, start_payload(&run.id, &run.agent)));
-        let scope = scope_payload(&run.id, &run.label(), "running", Value::Null);
-        events.push((TODO_SCOPE_CHANNEL, scope));
-        app.runs.insert(run);
+        let label = format!("{}: {}", run.agent, crate::runs::first_line(&run.task, 60));
+        events.push((
+            TODO_SCOPE_CHANNEL,
+            scope_payload(&run.id, &label, "running", Value::Null),
+        ));
     }
     let (app, host) = (app.clone(), host.clone());
     tokio::spawn(async move {
@@ -104,7 +117,7 @@ pub async fn launch(
             emit(&host, channel, data).await;
         }
     });
-    Some(call.runs.iter().map(|run| run.id.clone()).collect())
+    Ok(())
 }
 
 async fn start_runner(exe: &Path, dir: &Path, call: &Call) -> std::result::Result<(), String> {
@@ -120,12 +133,6 @@ async fn start_runner(exe: &Path, dir: &Path, call: &Call) -> std::result::Resul
         Ok(())
     } else {
         Err(String::from_utf8_lossy(&output.stderr).trim().to_owned())
-    }
-}
-
-fn discard(root: &Path, runs: &[CallRun]) {
-    for run in runs {
-        let _ = std::fs::remove_dir_all(root.join(&run.id));
     }
 }
 
@@ -168,6 +175,14 @@ struct Tracked {
     backoff: Duration,
     /// Since when pi is idle while the sent message is not in the session.
     idle_since: Option<Instant>,
+    /// Since when the notice waits for its batch.
+    ready_since: Option<Instant>,
+}
+
+enum Step {
+    Done,
+    Wait,
+    Send,
 }
 
 /// The notify claim of this process.
@@ -196,11 +211,10 @@ impl Tracker {
             Some(session) => self.adopt(app, host, &root, session).await,
             None => false,
         };
-        if self.calls.is_empty() {
-            return;
-        }
-        let keep = app.config(host).max_recent_runs;
+        let config = app.config(host);
+        let keep = config.max_recent_runs;
         let ids: Vec<String> = self.calls.keys().cloned().collect();
+        let mut ready = Vec::new();
         for id in ids {
             let Some(tracked) = self.calls.get_mut(&id) else {
                 continue;
@@ -211,13 +225,101 @@ impl Tracker {
             }
             tracked.refresh(app, host, keep, paused).await;
             let current = session.as_deref() == Some(tracked.call.session_id.as_str());
-            if tracked.finished && current && tracked.deliver(host).await {
-                self.calls.remove(&id);
-                self.skip.insert(id);
+            if !(tracked.finished && current) {
+                continue;
+            }
+            match tracked.step(host).await {
+                Step::Done => {
+                    self.calls.remove(&id);
+                    self.skip.insert(id);
+                }
+                Step::Wait => {}
+                Step::Send => ready.push(id),
             }
         }
+        self.send_batch(app, host, ready, Duration::from_millis(config.batch_ms))
+            .await;
+        let waiting = self
+            .calls
+            .values()
+            .filter(|t| {
+                t.finished
+                    && session.as_deref() == Some(t.call.session_id.as_str())
+                    && t.claim
+                        .as_ref()
+                        .is_none_or(|held| held.claim.sent_ms.is_none())
+            })
+            .count();
+        app.set_detached_waiting(waiting);
         if adopted {
             crate::active_work::publish(app, host, false).await;
+        }
+    }
+
+    /// Sends one notice for the ready detached calls and the waiting in-process calls, once the
+    /// newest of them is a batch window old (or the oldest waited four windows).
+    async fn send_batch(&mut self, app: &App, host: &Host, ready: Vec<String>, window: Duration) {
+        let mut since: Vec<Instant> = ready
+            .iter()
+            .filter_map(|id| self.calls.get(id).and_then(|t| t.ready_since))
+            .collect();
+        since.extend(app.outbox.ages());
+        let (Some(oldest), Some(newest)) = (since.iter().min(), since.iter().max()) else {
+            return;
+        };
+        if newest.elapsed() < window && oldest.elapsed() < window * 4 {
+            return;
+        }
+        let mut runs = Vec::new();
+        let mut mode = "single";
+        for id in &ready {
+            if let Some(tracked) = self.calls.get(id) {
+                let call_runs = tracked.call.runs(tracked.report.as_ref());
+                if tracked.call.mode == "parallel" {
+                    mode = "parallel";
+                }
+                runs.extend(call_runs);
+            }
+        }
+        let local = app.outbox.take_ready(Duration::ZERO, true);
+        if let Some((local_runs, local_mode)) = &local {
+            runs.extend(local_runs.iter().cloned());
+            if *local_mode == "parallel" {
+                mode = "parallel";
+            }
+        }
+        if runs.is_empty() {
+            return;
+        }
+        if runs.len() > 1 {
+            mode = "parallel";
+        }
+        crate::actions::send_results(host, &runs).await;
+        let local_ids: HashSet<String> = local
+            .iter()
+            .flat_map(|(r, _)| r.iter().map(|run| run.id.clone()))
+            .collect();
+        let mut sent = true;
+        let mut unsent_local = Vec::new();
+        for group in crate::actions::by_outcome(runs) {
+            let group_mode = if group.len() > 1 { "parallel" } else { mode };
+            match host.send_message(notify_message(&group, group_mode)).await {
+                Ok(()) => emit(host, WAKE_CHANNEL, wake_data("subagents")).await,
+                Err(err) => {
+                    pi_ext_sdk::debug!("subagent result not delivered yet: {}", err.message());
+                    sent = false;
+                    unsent_local
+                        .extend(group.into_iter().filter(|run| local_ids.contains(&run.id)));
+                }
+            }
+        }
+        if let Some((_, local_mode)) = local {
+            app.outbox.push(unsent_local, local_mode);
+        }
+        for id in ready {
+            if let Some(tracked) = self.calls.get_mut(&id) {
+                tracked.sent(sent);
+            }
         }
     }
 
@@ -261,8 +363,13 @@ impl Tracker {
             let report = call::read_report(&dir).map(|(report, _)| report);
             let runs = call.runs(report.as_ref());
             for run in &runs {
+                let status = if run.status == Status::Queued {
+                    Status::Queued
+                } else {
+                    Status::Running
+                };
                 app.runs.insert(Run {
-                    status: Status::Running,
+                    status,
                     finished: None,
                     ..run.clone()
                 });
@@ -270,7 +377,7 @@ impl Tracker {
             pi_ext_sdk::debug!("adopted the detached subagent call {name}");
             self.calls.insert(name, Tracked::new(dir, call));
             adopted = true;
-            for run in runs.iter().filter(|run| run.status == Status::Running) {
+            for run in runs.iter().filter(|run| run.status.is_active()) {
                 if let Some(todo) = &run.progress.todo {
                     let scope = scope_payload(&run.id, &run.label(), "running", todo.clone());
                     emit(host, TODO_SCOPE_CHANNEL, scope).await;
@@ -297,6 +404,7 @@ impl Tracked {
             retry_at: Instant::now(),
             backoff: TICK,
             idle_since: None,
+            ready_since: None,
         }
     }
 
@@ -308,7 +416,7 @@ impl Tracked {
                 let cancelled = app
                     .runs
                     .get(&run.id)
-                    .is_some_and(|r| r.status == Status::Running && r.cancel.is_cancelled());
+                    .is_some_and(|r| r.status.is_active() && r.cancel.is_cancelled());
                 if cancelled && !self.stopping.contains(&run.id) {
                     match call::request_stop(&self.dir, &run.id) {
                         Ok(()) => {
@@ -357,7 +465,7 @@ impl Tracked {
             .runs(self.report.as_ref())
             .into_iter()
             .map(|mut run| {
-                if run.status == Status::Running {
+                if run.status.is_active() {
                     run.status = Status::Failed;
                     run.finished = Some(Instant::now());
                     run.progress.error = Some(RUNNER_STOPPED.into());
@@ -368,13 +476,13 @@ impl Tracked {
         report
     }
 
-    /// Sends the notify of a finished call once: `notify.done` ends it for every process, a
-    /// message already in the session counts as sent, and only the holder of `notify.claim`
-    /// sends. A message that pi accepted during a turn only waits in pi's queue, so `notify.done`
-    /// follows only once the message is in the session entries. `true` when delivered.
-    async fn deliver(&mut self, host: &Host) -> bool {
+    /// Whether the notice of a finished call must go out now. It goes out once: `notify.done`
+    /// ends it for every process, a message already in the session counts as sent, and only the
+    /// holder of `notify.claim` sends. A message that pi accepted during a turn only waits in
+    /// pi's queue, so `notify.done` follows only once the message is in the session entries.
+    async fn step(&mut self, host: &Host) -> Step {
         if call::delivered(&self.dir) {
-            return true;
+            return Step::Done;
         }
         if self.claim.is_none() {
             let me = Claim::mine();
@@ -383,7 +491,7 @@ impl Tracked {
                 refreshed: Instant::now(),
             };
             match call::claim(&self.dir, &me) {
-                Claimed::Busy => return false,
+                Claimed::Busy => return Step::Wait,
                 Claimed::Fresh => {}
                 // The last holder ran in this pi (a `/reload`), so its message waits in the queue.
                 Claimed::TakenOver(Some(stale))
@@ -397,30 +505,36 @@ impl Tracked {
             self.claim = Some(held);
         }
         let Some(held) = self.claim.as_mut() else {
-            return false;
+            return Step::Wait;
         };
         if held.refreshed.elapsed() >= call::HEARTBEAT {
             if !call::refresh_claim(&self.dir, &held.claim) {
                 self.claim = None;
-                return false;
+                return Step::Wait;
             }
             held.refreshed = Instant::now();
         }
         let sent = held.claim.sent_ms.is_some();
         if sent && !host.is_idle().await.unwrap_or(false) {
             self.idle_since = None;
-            return false;
+            return Step::Wait;
         }
         if !sent && Instant::now() < self.retry_at {
-            return false;
+            return Step::Wait;
         }
         match self.saved(host).await {
-            Some(true) => return self.mark_delivered(),
+            Some(true) => {
+                return if self.mark_delivered() {
+                    Step::Done
+                } else {
+                    Step::Wait
+                };
+            }
             Some(false) if !sent => {}
             Some(false) => {
                 let idle = *self.idle_since.get_or_insert_with(Instant::now);
                 if idle.elapsed() < LOST_AFTER {
-                    return false;
+                    return Step::Wait;
                 }
                 pi_ext_sdk::warn!(
                     "the subagent result {} was lost; sending it again",
@@ -428,26 +542,25 @@ impl Tracked {
                 );
                 self.idle_since = None;
             }
-            None => return false,
+            None => return Step::Wait,
         }
-        let runs = self.call.runs(self.report.as_ref());
-        let message = notify_message(&runs, &self.call.mode);
-        match host.send_message(message).await {
-            Ok(()) => {
-                if let Some(held) = self.claim.as_mut() {
-                    held.claim.sent_ms = Some(call::now_ms());
-                    call::refresh_claim(&self.dir, &held.claim);
-                    held.refreshed = Instant::now();
-                }
-                emit(host, WAKE_CHANNEL, wake_data("subagents")).await;
+        self.ready_since.get_or_insert_with(Instant::now);
+        Step::Send
+    }
+
+    /// Records the send of the batch that held this call.
+    fn sent(&mut self, ok: bool) {
+        if ok {
+            self.ready_since = None;
+            if let Some(held) = self.claim.as_mut() {
+                held.claim.sent_ms = Some(call::now_ms());
+                call::refresh_claim(&self.dir, &held.claim);
+                held.refreshed = Instant::now();
             }
-            Err(err) => {
-                pi_ext_sdk::debug!("subagent result not delivered yet: {}", err.message());
-                self.retry_at = Instant::now() + self.backoff;
-                self.backoff = (self.backoff * 2).min(RETRY_MAX);
-            }
+        } else {
+            self.retry_at = Instant::now() + self.backoff;
+            self.backoff = (self.backoff * 2).min(RETRY_MAX);
         }
-        false
     }
 
     /// Whether the session holds a `subagent-notify` message for a run of this call; `None`
@@ -489,8 +602,46 @@ async fn apply(app: &App, host: &Host, run: &Run, keep: usize) {
         known.stderr.clone_from(&run.stderr);
         known.exit_code = run.exit_code;
         known.model.clone_from(&run.model);
+        if run.worktree.is_some() {
+            known.worktree.clone_from(&run.worktree);
+        }
+        for note in &run.notes {
+            if !known.notes.contains(note) {
+                known.notes.push(note.clone());
+            }
+        }
     });
-    let ended = old.status == Status::Running && run.status != Status::Running;
+    if old.status == Status::Queued && run.status == Status::Running {
+        app.runs.start(&run.id);
+        crate::bus::run_event(app, host, "run.started", &run.id);
+    }
+    let delta = crate::stream::Usage {
+        input: run
+            .progress
+            .usage
+            .input
+            .saturating_sub(old.progress.usage.input),
+        output: run
+            .progress
+            .usage
+            .output
+            .saturating_sub(old.progress.usage.output),
+        cache_read: run
+            .progress
+            .usage
+            .cache_read
+            .saturating_sub(old.progress.usage.cache_read),
+        cache_write: run
+            .progress
+            .usage
+            .cache_write
+            .saturating_sub(old.progress.usage.cache_write),
+        cost: (run.progress.usage.cost - old.progress.usage.cost).max(0.0),
+    };
+    if delta.tokens() > 0 {
+        crate::bus::usage_event(app, host, &run.id, &delta);
+    }
+    let ended = old.status.is_active() && !run.status.is_active();
     if ended {
         app.runs.finish(&run.id, run.status, keep);
         app.runs
@@ -511,4 +662,5 @@ async fn apply(app: &App, host: &Host, run: &Run, keep: usize) {
     let output = run.progress.output();
     let stop = stop_payload(&run.id, &run.agent, run.status, &output);
     emit(host, STOP_CHANNEL, stop).await;
+    crate::bus::run_event(app, host, "run.finished", &run.id);
 }

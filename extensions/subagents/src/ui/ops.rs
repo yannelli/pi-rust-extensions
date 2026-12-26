@@ -27,9 +27,10 @@ impl Entry {
     }
 
     pub fn badge(&self) -> String {
-        match &self.plugin {
-            Some(plugin) => format!("plugin {plugin}"),
-            None => self.origin.label().to_owned(),
+        match (&self.plugin, &self.def.package) {
+            (Some(plugin), _) => format!("plugin {plugin}"),
+            (None, Some(package)) if self.def.read_only() => format!("package {package}"),
+            _ => self.origin.label().to_owned(),
         }
     }
 

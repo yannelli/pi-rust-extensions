@@ -359,6 +359,12 @@ impl State {
                 e.def.name
             ));
         }
+        if let Some(package) = e.def.package.as_ref().filter(|_| e.def.read_only()) {
+            return self.err(format!(
+                "The {package} package owns {}. Copy it (c) or eject it (/agents eject {}).",
+                e.def.name, e.def.name
+            ));
+        }
         let title = format!("Rename {}", e.def.name);
         let help = "Renames each file of the agent. Lowercase letters, digits, - and _.";
         self.modal = Some(Modal::text(&title, help, &e.def.name, TextThen::Rename));
@@ -372,6 +378,11 @@ impl State {
         if let Some(plugin) = &e.plugin {
             return self.err(format!(
                 "The {plugin} plugin owns {name}. Remove it with /claude-plugins."
+            ));
+        }
+        if let Some(package) = e.def.package.as_ref().filter(|_| e.def.read_only()) {
+            return self.err(format!(
+                "The {package} package owns {name}. Disable it with /agents disable {name}."
             ));
         }
         if files.is_empty() {
@@ -417,6 +428,11 @@ impl State {
         if let Some(plugin) = &e.plugin {
             return self.err(format!(
                 "The {plugin} plugin owns {name}. Copy it (c) instead."
+            ));
+        }
+        if let Some(package) = e.def.package.as_ref().filter(|_| e.def.read_only()) {
+            return self.err(format!(
+                "The {package} package owns {name}. Copy it (c) or eject it (/agents eject {name})."
             ));
         }
         let Some(top) = e.top() else {

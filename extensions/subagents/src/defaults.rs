@@ -1,6 +1,9 @@
-use crate::agent::{AgentDef, PromptMode, Source};
+use crate::agent::{AgentDef, Source};
 
-pub const BUILTIN_NAMES: [&str; 3] = ["explore", "build", "advisor"];
+pub const BUILTIN_NAMES: [&str; 4] = ["explore", "build", "advisor", GENERAL];
+
+/// The agent that unknown agent types fall back to.
+pub const GENERAL: &str = "general-purpose";
 
 const READ_ONLY: [&str; 5] = ["read", "grep", "find", "ls", "todo"];
 
@@ -31,6 +34,14 @@ the parent agent and give a recommendation. You do not change files.
 - Rank the points by importance and keep each one short.
 - End with one clear recommendation and the reason for it.";
 
+const GENERAL_PROMPT: &str =
+    "You are a general-purpose subagent. You complete one task for the parent \
+agent with the full tool set.
+
+- Work out what the task needs, then do it; do not ask the parent questions you can answer yourself.
+- Keep changes to what the task asks for, and check your work.
+- End with a short report: what you did, what you found, and anything left open.";
+
 pub fn builtin_agents() -> Vec<AgentDef> {
     let read_only = || Some(READ_ONLY.iter().map(|t| (*t).to_owned()).collect());
     vec![
@@ -52,24 +63,21 @@ pub fn builtin_agents() -> Vec<AgentDef> {
             ADVISOR,
             read_only(),
         ),
+        builtin(
+            GENERAL,
+            "General-purpose agent with the full tool set for tasks that fit no other agent.",
+            GENERAL_PROMPT,
+            None,
+        ),
     ]
 }
 
 fn builtin(name: &str, description: &str, prompt: &str, tools: Option<Vec<String>>) -> AgentDef {
     AgentDef {
-        name: name.to_owned(),
         description: description.to_owned(),
         prompt: prompt.to_owned(),
         tools,
         builtin_tools: true,
-        disallowed_tools: Vec::new(),
-        model: None,
-        thinking: None,
-        max_turns: None,
-        prompt_mode: PromptMode::Append,
-        exposure: None,
-        source: Source::Builtin,
-        builtin: true,
-        files: Vec::new(),
+        ..AgentDef::new(name, Source::Builtin)
     }
 }

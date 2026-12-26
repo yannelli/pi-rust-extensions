@@ -30,9 +30,11 @@ fn parses_claude_agent_file() {
         Some(&["read", "grep", "find", "bash", "subagent"].map(String::from)[..])
     );
     assert_eq!(
-        agent.model, None,
-        "Claude aliases inherit the session model"
+        agent.model.as_deref(),
+        Some("sonnet"),
+        "Claude aliases resolve among the available models at run time"
     );
+    assert_eq!(agent.color.as_deref(), Some("blue"));
     assert_eq!(agent.prompt, "You review code.");
     assert!(!agent.builtin);
 }

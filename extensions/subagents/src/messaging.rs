@@ -30,7 +30,14 @@ pub struct Letter {
     pub agent: String,
     pub text: String,
     pub sent_at: u64,
+    /// `steer` from the parent's `steer` action, `wrap-up` near the turn limit; absent for
+    /// `agent_message`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
+
+pub const KIND_STEER: &str = "steer";
+pub const KIND_WRAP_UP: &str = "wrap-up";
 
 #[derive(Debug, Deserialize)]
 pub struct Params {
@@ -51,7 +58,7 @@ fn env_value(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-fn now_ms() -> u64 {
+pub fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
@@ -109,6 +116,16 @@ pub fn pending(root: &Path, address: &str) -> Vec<(PathBuf, Letter)> {
 
 /// The text the recipient sees, with how to reply.
 pub fn delivery_text(letter: &Letter) -> String {
+    match letter.kind.as_deref() {
+        Some(KIND_WRAP_UP) => return letter.text.clone(),
+        Some(KIND_STEER) => {
+            return format!(
+                "<steering from=\"{}\">\n{}\n</steering>\nApply this to the work in progress.",
+                letter.from, letter.text
+            );
+        }
+        _ => {}
+    }
     format!(
         "<agent-message from=\"{}\" agent=\"{}\">\n{}\n</agent-message>\nReply with {TOOL} to \"{}\" when an answer is needed.",
         letter.from, letter.agent, letter.text, letter.from
@@ -143,7 +160,7 @@ fn recipient(app: &App, host: &Host, root: &Path, to: &str) -> std::result::Resu
     }
     if let Some(run) = app.runs.get(to) {
         return match run.status {
-            Status::Running => Ok(to.to_owned()),
+            Status::Running | Status::Queued => Ok(to.to_owned()),
             status => Err(format!("Run {to} is not running ({}).", status.as_str())),
         };
     }
@@ -174,6 +191,7 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
         agent: env_value(AGENT_ENV).unwrap_or_else(|| "parent".into()),
         text: params.message,
         sent_at: now_ms(),
+        kind: None,
     };
     match post(&root, &address, &letter) {
         Ok(_) => Ok(ToolResult::text(format!("Sent to {}.", params.to.trim()))),
@@ -181,17 +199,14 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
     }
 }
 
-/// Registers `agent_message` and delivers this process's mail until shutdown. A letter's file
-/// is removed only after pi accepted the message, so mail survives a failed send or a reload.
+/// Registers `agent_message` (with `messaging` on) and delivers this process's mail until
+/// shutdown. Delivery runs either way, because steering and the wrap-up warning use the
+/// mailbox too. A letter's file is removed only after pi accepted the message, so mail
+/// survives a failed send or a reload.
 pub async fn serve(app: App, host: Host) -> Result<()> {
-    if !app.config(&host).messaging {
-        return Ok(());
+    if app.config(&host).messaging {
+        register(&app, &host).await?;
     }
-    let tool_app = app.clone();
-    host.register_tool(spec(), move |params: Params, ctx: ToolCtx| {
-        execute(tool_app.clone(), params, ctx)
-    })
-    .await?;
     let root = mailbox_root(&host.agent_dir());
     tokio::spawn(async move {
         let mut current: Option<String> = None;
@@ -210,6 +225,14 @@ pub async fn serve(app: App, host: Host) -> Result<()> {
         }
     });
     Ok(())
+}
+
+pub async fn register(app: &App, host: &Host) -> Result<()> {
+    let tool_app = app.clone();
+    host.register_tool(spec(), move |params: Params, ctx: ToolCtx| {
+        execute(tool_app.clone(), params, ctx)
+    })
+    .await
 }
 
 async fn deliver(host: &Host, root: &Path, address: &str) {
@@ -254,6 +277,7 @@ mod tests {
             agent: "build".into(),
             text: text.into(),
             sent_at,
+            kind: None,
         }
     }
 
