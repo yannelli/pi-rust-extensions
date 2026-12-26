@@ -220,6 +220,17 @@ async fn steer_reaches_a_running_run_and_resume_continues_its_session() {
         "{top}"
     );
     assert_eq!(top["runs"][0]["toolCallId"], "call-1");
+    let state: Value = serde_json::from_str(
+        &std::fs::read_to_string(
+            d.agent
+                .join("ext/subagents/runs")
+                .join(resumed_id)
+                .join("state.json"),
+        )
+        .expect("the state file is written when the run ends"),
+    )
+    .unwrap();
+    assert_eq!(state["status"], "completed", "{state}");
     let details = &resumed["result"]["details"]["runs"][0];
     assert_eq!(details["resumedFrom"], id.as_str());
     assert_eq!(details["handle"], "fixer");

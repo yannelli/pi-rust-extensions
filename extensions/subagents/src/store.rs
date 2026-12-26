@@ -136,6 +136,19 @@ pub struct StateFiles {
     written: std::collections::HashMap<String, String>,
 }
 
+/// Writes `<run dir>/state.json` of one run at once, for a lifecycle change: a short run in a
+/// child process can end before the next pass of [`serve`].
+pub fn write_state(root: &Path, run: &Run) {
+    let dir = root.join(&run.id);
+    if !dir.is_dir() {
+        return;
+    }
+    let text = state_json(run, &dir).to_string();
+    if let Err(err) = crate::registry::write_atomic(&dir.join(STATE_FILE), &text) {
+        pi_ext_sdk::debug!("cannot write the state of {}: {err}", run.id);
+    }
+}
+
 impl StateFiles {
     pub fn write(&mut self, root: &Path, runs: &[Run]) {
         for run in runs {

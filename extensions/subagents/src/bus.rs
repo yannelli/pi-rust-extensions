@@ -84,6 +84,10 @@ pub fn run_event(app: &App, host: &Host, kind: &str, id: &str) {
     let Some(run) = app.runs.get(id) else {
         return;
     };
+    // The runner writes the state of a detached run.
+    if !run.detached {
+        crate::store::write_state(&crate::store::runs_root(&host.agent_dir()), &run);
+    }
     let mut data = json!({ "v": VERSION, "type": kind, "run": run_json(&run) });
     if kind == "run.finished" {
         data["run"]["output"] = json!(run.progress.output());
