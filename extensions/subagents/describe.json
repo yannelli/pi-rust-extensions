@@ -580,7 +580,7 @@
             "maximum": 1000,
             "default": 0,
             "title": "Default turn limit",
-            "description": "Turn limit for agents without maxTurns; 0 is none."
+            "description": "0 means no turn limit. Tool calls have no separate limit."
           },
           "graceTurns": {
             "type": "integer",
