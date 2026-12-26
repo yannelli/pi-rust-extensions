@@ -45,6 +45,7 @@ async fn letters_in_the_session_mailbox_wake_the_agent_and_are_removed() {
         agent: "build".into(),
         text: "tests pass".into(),
         sent_at: 1,
+        kind: None,
     };
     let path = post(&root, "parent-session", &letter).unwrap();
     let message = host.until_method("session.sendMessage").await;

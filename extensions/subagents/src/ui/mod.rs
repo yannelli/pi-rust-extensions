@@ -10,13 +10,19 @@ use crate::runs::Run;
 
 mod act;
 pub mod draft;
+pub mod fleet;
 mod flows;
 mod form;
 pub mod line;
+pub mod notice;
+pub mod observer;
 pub mod ops;
 pub mod paint;
 pub mod picker;
+pub mod settings;
+pub mod settings_tab;
 pub mod state;
+pub mod status;
 pub mod view;
 
 pub use flows::{After, Modal};
@@ -32,6 +38,7 @@ mod tests;
 pub enum Start {
     Agents(Option<String>),
     Runs,
+    Settings,
 }
 
 /// The open panel, its size, and the lines it shows.
@@ -135,11 +142,11 @@ async fn tools(host: &Host) -> Vec<Item> {
 
 /// Whether the `daemon` extension runs in this pi. It opens its view of the background agents for
 /// a `daemon:agents` message, because `/agents` belongs to this extension.
-pub async fn has_background(host: &Host) -> bool {
-    let commands = host.all_commands().await.unwrap_or_default();
-    ["daemon", "background"]
+pub async fn has_background(host: &Host) -> Result<bool> {
+    let commands = host.all_commands().await?;
+    Ok(["daemon", "background"]
         .iter()
-        .all(|name| commands.iter().any(|command| command["name"] == *name))
+        .all(|name| commands.iter().any(|command| command["name"] == *name)))
 }
 
 pub async fn show_background(host: &Host) -> Result<()> {
@@ -161,12 +168,18 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
         tools: tools(&host).await,
         advertise: app.config(&host).advertise,
         context_entries: crate::context::host_supports(&host),
-        background: has_background(&host).await,
+        background: has_background(&host).await?,
+        files: settings::Files::load(
+            &host.agent_dir(),
+            &host.project_dir(),
+            crate::app::project_trusted(&host),
+        ),
     };
     let paint = Paint::load(&host).await;
     let mut state = State::new(setup);
     match start {
         Start::Runs => state.open_runs(None),
+        Start::Settings => state.tab = state::Tab::Settings,
         Start::Agents(Some(name)) => {
             state.reload(&name);
             if state.selected().is_some_and(|e| e.def.name == name) {
@@ -206,6 +219,7 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
             Effect::CancelRun(id) => {
                 app.runs.cancel(&id);
             }
+            Effect::SettingChanged(key) => settings::apply(&app, &host, key).await,
             Effect::EditPrompt { title, text } => {
                 let edited = host.editor(&title, Some(&text)).await?;
                 state.prompt_edited(edited);

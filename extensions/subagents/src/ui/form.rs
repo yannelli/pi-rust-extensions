@@ -5,7 +5,7 @@ use pi_ext_sdk::style;
 
 use crate::agent::{PromptMode, Source};
 use crate::render::agent_lines;
-use crate::runs::{Run, Status};
+use crate::runs::Run;
 use crate::ui::draft::{Draft, FIELDS, Field};
 use crate::ui::flows::Modal;
 use crate::ui::ops::{self, Entry};
@@ -140,7 +140,7 @@ fn value(field: Field, entry: &Entry, draft: &Draft, paint: &Paint, selected: bo
             .unwrap_or_else(|| none("inherit · session model and thinking")),
         Field::Thinking => choice(v.thinking.clone().unwrap_or_else(|| none("inherit"))),
         Field::Tools => match &v.tools {
-            None => none("all · subagent requires a todoId"),
+            None => none("all · subagent needs delegate: true or a todoId"),
             Some(tools) if tools.is_empty() => paint.fg("warning", "none"),
             Some(tools) => list(tools),
         },
@@ -220,7 +220,7 @@ fn facts(
         format!("{}{note}", paint.muted(&style::truncate(&listed, budget))),
     ));
     let mine: Vec<&Run> = runs.iter().filter(|r| r.agent == draft.name).collect();
-    let running = mine.iter().filter(|r| r.status == Status::Running).count();
+    let running = mine.iter().filter(|r| r.status.is_active()).count();
     lines.push(row(
         "Runs",
         match mine.first() {

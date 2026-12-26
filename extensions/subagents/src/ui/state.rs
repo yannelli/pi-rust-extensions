@@ -18,6 +18,16 @@ use crate::ui::picker::{Item, Picker, fuzzy};
 pub enum Tab {
     Agents,
     Runs,
+    Settings,
+}
+
+impl Tab {
+    /// The tab `step` places away, in the order Agents, Runs, Settings.
+    pub fn next(self, step: i32) -> Tab {
+        const ORDER: [Tab; 3] = [Tab::Agents, Tab::Runs, Tab::Settings];
+        let at = ORDER.iter().position(|t| *t == self).unwrap_or(0) as i32;
+        ORDER[(at + step).rem_euclid(3) as usize]
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +51,8 @@ pub enum Effect {
     CancelRun(String),
     /// Close and show the background agents of the `daemon` extension.
     Background,
+    /// A setting changed in the Settings tab; the session applies it.
+    SettingChanged(&'static str),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,6 +74,8 @@ pub struct Setup {
     pub context_entries: bool,
     /// The `daemon` extension shows its background agents behind a tab of this panel.
     pub background: bool,
+    /// The config files for the Settings tab.
+    pub files: crate::ui::settings::Files,
 }
 
 pub struct State {
@@ -79,12 +93,15 @@ pub struct State {
     pub message: Option<(Level, String)>,
     pub runs: RunsView,
     pub runs_agent: Option<String>,
+    pub settings: crate::ui::settings_tab::SettingsView,
 }
 
 impl State {
     pub fn new(setup: Setup) -> Self {
         let entries = ops::entries(&setup.layers);
+        let settings = crate::ui::settings_tab::SettingsView::new(setup.files.clone());
         let mut state = Self {
+            settings,
             setup,
             entries,
             tab: Tab::Agents,
@@ -201,10 +218,25 @@ impl State {
             return self.modal_key(modal, key);
         }
         match (self.tab, self.focus) {
+            (Tab::Settings, _) => self.settings_key(key),
             (Tab::Runs, _) => self.runs_key(key, runs),
             _ if self.searching.is_some() => self.search_key(key),
             (Tab::Agents, Focus::List) => self.list_key(key),
             (Tab::Agents, Focus::Form) => self.form_key(key),
+        }
+    }
+
+    fn settings_key(&mut self, key: &Key) -> Effect {
+        use crate::ui::settings_tab::Outcome;
+        match self.settings.key(key) {
+            Outcome::None => Effect::None,
+            Outcome::Close => Effect::Close,
+            Outcome::Tab(1) if self.setup.background => Effect::Background,
+            Outcome::Tab(step) => {
+                self.tab = self.tab.next(step);
+                Effect::None
+            }
+            Outcome::Changed(key) => Effect::SettingChanged(key),
         }
     }
 
@@ -239,7 +271,8 @@ impl State {
                 self.sync();
             }
             Key::BackTab if self.setup.background => return Effect::Background,
-            Key::Tab | Key::BackTab => self.open_runs(None),
+            Key::Tab => self.open_runs(None),
+            Key::BackTab => self.tab = Tab::Settings,
             k if k.is_cancel() => return Effect::Close,
             _ => return self.action_key(key),
         }

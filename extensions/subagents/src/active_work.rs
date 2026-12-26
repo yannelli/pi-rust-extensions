@@ -7,7 +7,7 @@ use pi_ext_sdk::prelude::*;
 use tokio::sync::Mutex;
 
 use crate::app::App;
-use crate::runs::{Run, Status, first_line};
+use crate::runs::{Run, first_line};
 
 pub const CHANNEL: &str = "compactor:active-work";
 pub const SYNC: &str = "compactor:active-work:sync";
@@ -41,10 +41,7 @@ impl Published {
 
 /// One line per running run, without times or progress, so a running run does not change it.
 pub fn text(runs: &[Run]) -> String {
-    let running: Vec<&Run> = runs
-        .iter()
-        .filter(|run| run.status == Status::Running)
-        .collect();
+    let running: Vec<&Run> = runs.iter().filter(|run| run.status.is_active()).collect();
     if running.is_empty() {
         return String::new();
     }
@@ -87,6 +84,7 @@ pub async fn serve(app: App, host: Host) -> Result<()> {
 mod tests {
     use super::*;
     use crate::runs::Runs;
+    use crate::runs::Status;
 
     #[test]
     fn running_runs_show_and_finished_runs_leave() {

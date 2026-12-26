@@ -1,0 +1,15 @@
+[package]
+name = "pi-ext-markdown"
+description = "Markdown to ANSI-styled terminal lines for pi-rust native extensions"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+repository.workspace = true
+rust-version = "1.89"
+publish.workspace = true
+
+[dependencies]
+pi-ext-sdk = { path = "../pi-ext-sdk" }
+
+[lints]
+workspace = true

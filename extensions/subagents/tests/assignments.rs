@@ -174,3 +174,53 @@ async fn invalid_assignments_reject_the_whole_call_before_launch() {
     assert!(!d.agent.join("ext/subagents/runs").exists());
     host.finish().await;
 }
+
+#[tokio::test]
+async fn resume_keeps_the_assignment_and_progress_shows_in_the_run() {
+    let mut events = common::scripted_events("done");
+    // The child reports its Todo Tree view: one leaf done, one in progress.
+    events.insert(
+        events.len() - 3,
+        json!({"type": "tool_execution_end", "toolCallId": "t3", "toolName": "todo_tree", "isError": false,
+            "result": {"content": [], "details": {"tasks": [
+                {"id": 7, "subject": "CLI", "status": "in_progress"},
+                {"id": 9, "parentId": 7, "subject": "Options", "status": "completed"},
+                {"id": 10, "parentId": 7, "subject": "Flags", "status": "in_progress"}
+            ]}}}),
+    );
+    let d = dirs(&events, 0);
+    todo_board(&d.agent, SESSION);
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    host.answer("tools.getActive", json!(["subagent", "todo_tree"]));
+    let first = run(
+        &mut host,
+        &d,
+        SESSION,
+        json!({"agent": "build", "task": "CLI", "todoId": 7}),
+    )
+    .await;
+    let row = &first["details"]["runs"][0];
+    assert_eq!(row["todoId"], 7, "{first}");
+    assert_eq!(
+        row["todo"],
+        json!({"done": 1, "total": 2, "current": "Flags"})
+    );
+    let id = first["details"]["runId"].as_str().unwrap().to_owned();
+    host.answer("tools.getActive", json!(["subagent", "todo_tree"]));
+    let resumed = run(
+        &mut host,
+        &d,
+        SESSION,
+        json!({"action": "resume", "id": id, "task": "Finish the flags"}),
+    )
+    .await;
+    assert_ne!(resumed["isError"], true, "{resumed}");
+    assert_eq!(resumed["details"]["runs"][0]["todoId"], 7);
+    let env = std::fs::read_to_string(d.fake.join("env")).unwrap();
+    assert!(
+        env.lines().any(|l| l == "PI_TODO_TREE_ROOTS=7"),
+        "the resumed run keeps task 7: {env}"
+    );
+    host.finish().await;
+}

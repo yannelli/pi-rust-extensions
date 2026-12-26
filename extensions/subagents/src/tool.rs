@@ -1,27 +1,24 @@
-//! The `subagent` tool: one task, parallel `tasks`, foreground or `async` background runs.
+//! The `subagent` tool: start runs (one task, parallel `tasks`, foreground or background, resumed,
+//! or scheduled), and fetch, steer, stop, or move runs.
 
-use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
-use pi_ext_sdk::CancellationToken;
 use pi_ext_sdk::prelude::*;
 use serde::Deserialize;
-use tokio::sync::{Notify, Semaphore};
 
-use crate::actions::{
-    add_batch_fields, call_details, collect, list_agents, report_when_done, status, stop,
-};
-use crate::agent::AgentDef;
+use crate::actions::{self, add_batch_fields, call_details};
 use crate::app::App;
-use crate::command::{Inherit, Overrides, pi_binary};
-use crate::jobs::{self, Job, Launch, Started};
+use crate::config::{Config, ToolSpecMode};
 use crate::render;
 use crate::runs::Status;
-use crate::store;
+use crate::spawn::{self, Caller, Origin, Request, TaskRequest};
+
+pub const NAME: &str = "subagent";
+
+pub use crate::spawn::child_cwd;
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Params {
     pub action: Option<String>,
     pub agent: Option<String>,
@@ -34,70 +31,243 @@ pub struct Params {
     pub thinking: Option<String>,
     pub cwd: Option<String>,
     pub id: Option<String>,
+    #[serde(alias = "name")]
+    pub handle: Option<String>,
+    pub message: Option<String>,
+    pub resume: Option<String>,
+    pub schedule: Option<crate::schedule::ScheduleParam>,
+    pub verify: Option<Value>,
+    pub schema: Option<Value>,
+    pub worktree: Option<bool>,
+    pub fork: Option<bool>,
+    pub max_turns: Option<u32>,
+    pub offset: Option<usize>,
+    pub limit: Option<usize>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TaskParam {
-    agent: Option<String>,
-    task: String,
-    todo_id: Option<u64>,
-    model: Option<String>,
-    thinking: Option<String>,
-    cwd: Option<String>,
+const ACTIONS: [&str; 9] = [
+    "list",
+    "status",
+    "output",
+    "steer",
+    "stop",
+    "resume",
+    "background",
+    "schedules",
+    "unschedule",
+];
+
+fn described(full: bool, schema: Value, text: &str) -> Value {
+    let mut schema = schema;
+    if full {
+        schema["description"] = json!(text);
+    }
+    schema
+}
+
+/// The tool's schema: `schedule` only with scheduling on, `worktree` only with worktrees on, and
+/// descriptions on every field only with `toolSpec: full`.
+pub fn spec_for(config: &Config) -> ToolSpec {
+    let full = config.tool_spec == ToolSpecMode::Full;
+    let d = |schema: Value, text: &str| described(full, schema, text);
+    let todo_id = d(
+        json!({ "type": "integer", "minimum": 1 }),
+        "Limit the child to this Todo Tree task and its descendants. Assigned agents must delegate a strict descendant.",
+    );
+    let verify = d(
+        json!({ "type": ["string", "object"] }),
+        "Command that must pass after the run, or { command, retries, timeoutSecs }; a failure sends the agent back to fix it",
+    );
+    let schema = d(
+        json!({ "type": "object" }),
+        "JSON Schema the final answer must match",
+    );
+    let mut task_props = json!({
+        "agent": { "type": "string" },
+        "task": { "type": "string" },
+        "todoId": todo_id,
+        "model": { "type": "string" },
+        "thinking": { "type": "string" },
+        "cwd": { "type": "string" },
+        "handle": { "type": "string" },
+        "fork": { "type": "boolean" },
+        "verify": verify,
+        "schema": schema,
+        "maxTurns": { "type": "integer", "minimum": 1 }
+    });
+    if config.worktrees {
+        task_props["worktree"] = json!({ "type": "boolean" });
+    }
+    let task = json!({ "type": "object", "properties": task_props, "required": ["task"] });
+    let mut props = task_props.clone();
+    let props = props.as_object_mut().expect("object");
+    let action_text = if full {
+        "Omit to run `task` or `tasks`. output pages a run's whole answer; steer sends `message` to a running run; resume continues a finished run (`id`) with `task`; background moves a foreground run; schedules and unschedule list and cancel schedules"
+    } else {
+        "Omit to run `task` or `tasks`"
+    };
+    props.insert(
+        "action".into(),
+        json!({ "type": "string", "enum": ACTIONS, "description": action_text }),
+    );
+    props.insert(
+        "agent".into(),
+        d(
+            json!({ "type": "string" }),
+            "Agent type, any case; default explore",
+        ),
+    );
+    props.insert(
+        "tasks".into(),
+        d(
+            json!({ "type": "array", "items": task }),
+            "Tasks that run in parallel",
+        ),
+    );
+    props.insert(
+        "async".into(),
+        d(
+            json!({ "type": "boolean" }),
+            "Run in the background; results arrive as a message",
+        ),
+    );
+    props.insert(
+        "model".into(),
+        d(
+            json!({ "type": "string" }),
+            "provider/id or a short name such as sonnet; `name:level` sets thinking",
+        ),
+    );
+    props.insert(
+        "thinking".into(),
+        d(
+            json!({ "type": "string" }),
+            "off|minimal|low|medium|high|xhigh|max",
+        ),
+    );
+    props.insert(
+        "handle".into(),
+        d(
+            json!({ "type": "string" }),
+            "Name for @mentions, such as auth-review",
+        ),
+    );
+    props.insert(
+        "fork".into(),
+        d(
+            json!({ "type": "boolean" }),
+            "Start with a copy of this conversation",
+        ),
+    );
+    props.insert(
+        "id".into(),
+        d(
+            json!({ "type": "string" }),
+            "Run id or handle for an action",
+        ),
+    );
+    props.insert("message".into(), json!({ "type": "string" }));
+    props.insert(
+        "resume".into(),
+        d(
+            json!({ "type": "string" }),
+            "Run id or handle to continue with `task`",
+        ),
+    );
+    props.insert("offset".into(), json!({ "type": "integer", "minimum": 0 }));
+    props.insert("limit".into(), json!({ "type": "integer", "minimum": 1 }));
+    if config.scheduling {
+        props.insert("schedule".into(), d(json!({
+            "type": "object",
+            "properties": {
+                "cron": { "type": "string" }, "every": { "type": "string" },
+                "in": { "type": "string" }, "at": { "type": "string" },
+                "maxRuns": { "type": "integer", "minimum": 1 }, "name": { "type": "string" }
+            }
+        }), "Start the run later in the background: cron (5 fields), every (15m), in (2h), or at (2026-05-01 09:00)"));
+    }
+    let mut description = String::from(
+        "Run tasks in child pi agents. They do not see this conversation unless `fork` is set, so state each \
+task's paths, goals, and constraints. `tasks` run in parallel; `async: true` runs in the background and the \
+result arrives as a message. Steer a running run with action steer, read a long answer with action output, \
+and continue a finished run with action resume.",
+    );
+    if config.block_main_spawn && !crate::command::Nesting::from_env().is_child() {
+        description.push_str(
+            " Starting runs is off for this agent: only status, output, steer, and stop work.",
+        );
+    }
+    ToolSpec::new(NAME, description)
+        .label("Subagent")
+        .parameters(json!({ "type": "object", "properties": props }))
+        .prompt_snippet("Delegate tasks to child agents")
 }
 
 pub fn spec() -> ToolSpec {
-    let todo_id = json!({
-        "type": "integer", "minimum": 1,
-        "description": "Limit the child to this Todo Tree task and its descendants. Assigned agents must delegate a strict descendant."
-    });
-    let task = json!({
-        "type": "object",
-        "properties": {
-            "agent": { "type": "string" },
-            "task": { "type": "string" },
-            "todoId": todo_id,
-            "model": { "type": "string" },
-            "thinking": { "type": "string" },
-            "cwd": { "type": "string" }
-        },
-        "required": ["task"]
-    });
-    ToolSpec::new(
-        "subagent",
-        "Run tasks in child pi agents. They do not see this conversation, so state each task's paths, goals, and \
-constraints. `tasks` run in parallel; `async: true` runs in the background and the result arrives as a message.",
-    )
-    .label("Subagent")
-    .parameters(json!({
-        "type": "object",
-        "properties": {
-            "action": { "type": "string", "enum": ["list", "status", "stop"], "description": "Omit to run `task` or `tasks`" },
-            "agent": { "type": "string", "description": "Default explore" },
-            "task": { "type": "string" },
-            "todoId": todo_id,
-            "tasks": { "type": "array", "items": task },
-            "async": { "type": "boolean" },
-            "model": { "type": "string", "description": "provider/id" },
-            "thinking": { "type": "string", "description": "off|minimal|low|medium|high|xhigh|max|ultra|ultracode|persistent" },
-            "cwd": { "type": "string" },
-            "id": { "type": "string" }
-        }
-    }))
-    .prompt_snippet("Delegate tasks to child agents")
+    spec_for(&Config::default())
 }
 
 pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResult> {
     let host = ctx.host().clone();
-    match params.action.as_deref().unwrap_or("run") {
-        "list" => Ok(list_agents(&app.agents(&host))),
-        "status" => Ok(status(&app, params.id.as_deref())),
-        "stop" => Ok(stop(&app, params.id.as_deref())),
-        "run" => run(app, params, ctx).await,
-        other => Ok(ToolResult::error(format!(
-            "Unknown action \"{other}\". Use list, status, or stop, or omit action to run."
-        ))),
+    app.remember(&host);
+    let config = app.config(&host);
+    let id = params.id.as_deref();
+    let result = match params.action.as_deref().unwrap_or("run") {
+        "list" => actions::list_agents(&app.agents(&host), &config),
+        "status" => actions::status(&app, id),
+        "output" => actions::output(&app, id, params.offset, params.limit),
+        "stop" => actions::stop(&app, id),
+        "steer" => {
+            let from = crate::spawn::owner(&host);
+            match (id, params.message.as_deref()) {
+                (Some(id), Some(message)) => {
+                    match actions::steer(&app, &host, id, message, &from) {
+                        Ok(text) => ToolResult::text(text),
+                        Err(err) => ToolResult::error(err),
+                    }
+                }
+                _ => ToolResult::error("steer needs `id` and `message`."),
+            }
+        }
+        "background" => {
+            let ids: Vec<String> = match id.and_then(|id| app.runs.find(id)) {
+                Some(run) => vec![run.id],
+                None => app.foreground_calls.newest().unwrap_or_default(),
+            };
+            let moved = actions::background(&app, &host, &ids);
+            if moved.is_empty() {
+                ToolResult::error("No foreground run to move.")
+            } else {
+                ToolResult::text(format!("Moved {} to the background.", moved.join(", ")))
+            }
+        }
+        "schedules" => crate::schedule::list_result(&app, &host),
+        "unschedule" => crate::schedule::cancel_result(&app, &host, id),
+        "resume" => {
+            let key = id.or(params.resume.as_deref()).map(str::to_owned);
+            run(
+                app,
+                Params {
+                    resume: key,
+                    action: None,
+                    ..params
+                },
+                ctx,
+            )
+            .await?
+        }
+        "run" => run(app, params, ctx).await?,
+        other => ToolResult::error(format!(
+            "Unknown action \"{other}\". Use {}, or omit action to run.",
+            ACTIONS.join(", ")
+        )),
+    };
+    Ok(result)
+}
+
+fn mark_batch_children(app: &App, ids: &[String]) {
+    for id in ids {
+        app.runs.update(id, |run| run.batch_child = true);
     }
 }
 
@@ -112,40 +282,9 @@ pub fn prepare(mut args: Value) -> Value {
     args
 }
 
-/// `rel` joined to the session cwd; refuses paths that resolve outside it.
-pub fn child_cwd(cwd: &Path, rel: &str) -> std::result::Result<std::path::PathBuf, String> {
-    use std::path::Component;
-    let mut dir = cwd.to_path_buf();
-    for part in Path::new(rel).components() {
-        match part {
-            Component::Normal(name) => dir.push(name),
-            Component::ParentDir => {
-                dir.pop();
-            }
-            Component::CurDir => {}
-            Component::RootDir => dir.push(part.as_os_str()),
-            Component::Prefix(_) => dir = part.as_os_str().into(),
-        }
-    }
-    let escapes = match (dir.canonicalize(), cwd.canonicalize()) {
-        (Ok(real), Ok(real_cwd)) => !real.starts_with(real_cwd),
-        _ => false,
-    };
-    if !dir.starts_with(cwd) || escapes {
-        return Err(format!("cwd \"{rel}\" is outside the session cwd."));
-    }
-    Ok(dir)
-}
-
-/// The jobs of a call and its mode: `parallel` for `tasks`, else `single`.
-async fn jobs_of(
-    params: &Params,
-    agents: &[AgentDef],
-    cwd: &Path,
-    ctx: &ToolCtx,
-    max_tasks: usize,
-) -> std::result::Result<(Vec<Job>, &'static str), String> {
-    let tasks: Vec<TaskParam> = match &params.tasks {
+/// The request of a call: `tasks`, else one task from the flat fields.
+pub fn request_of(params: &Params) -> std::result::Result<Request, String> {
+    let mut tasks: Vec<TaskRequest> = match &params.tasks {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::String(text)) => {
             serde_json::from_str(text).map_err(|e| format!("tasks: {e}"))?
@@ -157,178 +296,148 @@ async fn jobs_of(
     } else {
         "parallel"
     };
-    let mut wanted: Vec<TaskParam> = tasks;
-    if wanted.is_empty() {
-        let task = params
-            .task
-            .clone()
-            .filter(|t| !t.trim().is_empty())
-            .ok_or("Pass `task` or `tasks`.")?;
-        wanted.push(TaskParam {
-            agent: None,
+    if tasks.is_empty() {
+        let task = params.task.clone().filter(|t| !t.trim().is_empty());
+        let task = match (task, &params.resume) {
+            (Some(task), _) => task,
+            (None, Some(_)) => "Continue.".to_owned(),
+            (None, None) => return Err("Pass `task` or `tasks`.".into()),
+        };
+        tasks.push(TaskRequest {
+            agent: params.agent.clone(),
             task,
             todo_id: params.todo_id,
-            model: None,
-            thinking: None,
-            cwd: None,
+            model: params.model.clone(),
+            thinking: params.thinking.clone(),
+            cwd: params.cwd.clone(),
+            handle: params.handle.clone(),
+            worktree: params.worktree,
+            fork: params.fork,
+            verify: params.verify.clone(),
+            schema: params.schema.clone(),
+            max_turns: params.max_turns,
+            resume: params.resume.clone(),
         });
-    } else if params.todo_id.is_some() {
-        return Err("For parallel runs, set todoId on each assigned task.".into());
+    } else {
+        if params.todo_id.is_some() {
+            return Err("For parallel runs, set todoId on each assigned task.".into());
+        }
+        for task in &mut tasks {
+            task.agent = task.agent.clone().or_else(|| params.agent.clone());
+            task.model = task.model.clone().or_else(|| params.model.clone());
+            task.thinking = task.thinking.clone().or_else(|| params.thinking.clone());
+            task.cwd = task.cwd.clone().or_else(|| params.cwd.clone());
+            task.worktree = task.worktree.or(params.worktree);
+            task.fork = task.fork.or(params.fork);
+            task.verify = task.verify.clone().or_else(|| params.verify.clone());
+            task.schema = task.schema.clone().or_else(|| params.schema.clone());
+            task.max_turns = task.max_turns.or(params.max_turns);
+        }
     }
-    if wanted.len() > max_tasks {
-        return Err(format!("At most {max_tasks} tasks per call."));
-    }
-    let ids: Vec<_> = wanted.iter().map(|task| task.todo_id).collect();
-    let scopes = crate::todo::assignments(ctx, &ids)
-        .await
-        .map_err(|e| e.message().to_owned())?;
-    let default_agent = params.agent.clone().unwrap_or_else(|| "explore".into());
-    let jobs = wanted
-        .into_iter()
-        .zip(scopes)
-        .map(|(t, todo)| {
-            let name = t.agent.unwrap_or_else(|| default_agent.clone());
-            let mut agent = agents
-                .iter()
-                .find(|a| a.name == name)
-                .cloned()
-                .ok_or_else(|| {
-                    let names: Vec<&str> = agents.iter().map(|a| a.name.as_str()).collect();
-                    format!("Unknown agent \"{name}\". Available: {}.", names.join(", "))
-                })?;
-            if let Some(scope) = &todo {
-                crate::todo::prepare_tools(&mut agent, scope.tool)?;
-            }
-            let dir = match t.cwd.or_else(|| params.cwd.clone()) {
-                Some(d) => child_cwd(cwd, &d)?,
-                None => cwd.to_path_buf(),
-            };
-            Ok(Job {
-                agent,
-                task: t.task,
-                todo,
-                overrides: Overrides {
-                    model: t
-                        .model
-                        .or_else(|| params.model.clone())
-                        .filter(|m| !m.is_empty()),
-                    thinking: t
-                        .thinking
-                        .or_else(|| params.thinking.clone())
-                        .filter(|m| !m.is_empty()),
-                },
-                cwd: dir,
-            })
-        })
-        .collect::<std::result::Result<Vec<Job>, String>>()?;
-    Ok((jobs, mode))
+    Ok(Request {
+        tasks,
+        background: params.background,
+        mode,
+        workflow: None,
+    })
 }
 
 async fn run(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResult> {
     let host = ctx.host().clone();
-    let config = app.config(&host);
-    let cwd = ctx.snapshot().cwd_path();
-    let cwd = if cwd.as_os_str().is_empty() {
-        host.cwd()
-    } else {
-        cwd
+    let request = match request_of(&params) {
+        Ok(request) => request,
+        Err(message) => return Ok(ToolResult::error(message)),
     };
-    let (jobs, mode) =
-        match jobs_of(&params, &app.agents(&host), &cwd, &ctx, config.max_tasks).await {
-            Ok(found) => found,
-            Err(message) => return Ok(ToolResult::error(message)),
-        };
-    let background = params.background.unwrap_or(config.async_by_default);
-    let runs_root = store::runs_root(&host.agent_dir());
-    store::prune(&runs_root, store::RETENTION);
-    let launch = Launch {
-        program: pi_binary(config.pi_bin.as_deref()),
-        parent: Inherit {
-            model: ctx.snapshot().model_ref(),
-            thinking: ctx.snapshot().thinking_level.clone(),
-        },
-        extra_args: config.extra_args.clone(),
-        parent_address: config
-            .messaging
-            .then(|| crate::messaging::own_address(&host))
-            .flatten(),
-        runs_root,
-        keep: config.max_recent_runs,
-        limit: Arc::new(Semaphore::new(config.max_parallel)),
-        changed: Arc::new(Notify::new()),
+    if let Some(schedule) = &params.schedule {
+        return Ok(crate::schedule::create_result(
+            &app,
+            &host,
+            schedule,
+            &request,
+            Origin::Model,
+        ));
+    }
+    let update_ctx = ctx.clone();
+    let caller = Caller {
+        host: host.clone(),
+        snapshot: Arc::new(ctx.snapshot().clone()),
+        cancel: ctx.cancel_token().clone(),
+        origin: Origin::Model,
+        update: Some(Arc::new(move |runs, mode| {
+            let text = render::progress_text(runs);
+            let _ = update_ctx.update(ToolResult::text(text).details(call_details(runs, mode)));
+        })),
+        tool_call: Some(ctx.tool_call_id().to_owned()).filter(|id| !id.is_empty()),
+        workflow_name: None,
     };
-    let detached = if background {
-        crate::detached::launch(&app, &ctx, &launch, &jobs, mode).await
-    } else {
-        None
+    let outcome = match spawn::spawn(&app, caller, request).await {
+        Ok(outcome) => outcome,
+        Err(message) => return Ok(ToolResult::error(message)),
     };
-    let jobs = if detached.is_some() { Vec::new() } else { jobs };
-    let started: Vec<Started> = jobs
-        .into_iter()
-        .map(|job| {
-            let cancel = if background {
-                CancellationToken::new()
-            } else {
-                ctx.cancel_token().child_token()
-            };
-            jobs::start(&app, &host, &launch, job, background, cancel)
-        })
-        .collect();
-    let ids: Vec<String> =
-        detached.unwrap_or_else(|| started.iter().map(|s| s.id.clone()).collect());
-    if background {
-        let runs = collect(&app, &ids);
-        let async_dir = runs
-            .first()
-            .map(|run| run.dir().to_path_buf())
-            .unwrap_or_default();
-        app.start_widget(&host);
-        if !started.is_empty() {
-            store::write_status(&async_dir, &runs);
-            tokio::spawn(report_when_done(
-                app.clone(),
-                host,
-                mode,
-                async_dir.clone(),
-                started,
-            ));
-        }
+    if outcome.background {
+        let handles: Vec<String> = outcome
+            .runs
+            .iter()
+            .map(|r| format!("{} (@{})", r.id, r.handle))
+            .collect();
         let text = format!(
             "Started {} background subagent run(s): {}. The results arrive as a message when they finish; \
-use action status with an id to check progress.",
-            ids.len(),
-            ids.join(", ")
+use action status with an id to check progress, or action steer to redirect a run.",
+            outcome.ids.len(),
+            handles.join(", ")
         );
-        let mut details = call_details(&runs, mode);
+        let mut details = call_details(&outcome.runs, outcome.mode);
         details["results"] = json!([]);
-        details["asyncId"] = json!(ids[0]);
-        details["asyncDir"] = json!(async_dir);
+        details["asyncId"] = json!(outcome.ids[0]);
+        details["asyncDir"] = json!(outcome.async_dir);
+        if outcome.mode == "parallel" {
+            // Paseo shows the children of a parallel call from these rows, and settles each one
+            // from its `subagent_result` message.
+            details["status"] = json!("started");
+            details["children"] = crate::actions::children(&outcome.runs);
+            mark_batch_children(&app, &outcome.ids);
+        }
         return Ok(ToolResult::text(text).details(details));
     }
-    let mut handles: Vec<_> = started.into_iter().map(|s| s.handle).collect();
-    let mut last_update = String::new();
-    while !handles.iter().all(|h| h.is_finished()) {
-        tokio::select! {
-            _ = launch.changed.notified() => {}
-            _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+    let runs = outcome.runs;
+    // A call whose runs all moved to the background reports like an async call, so Paseo and
+    // other readers follow it through its directory and its notice.
+    if !outcome.moved.is_empty() && outcome.moved.len() == runs.len() {
+        let dir = runs
+            .first()
+            .map(|r| r.async_dir.clone())
+            .unwrap_or_default();
+        let mut details = call_details(&runs, outcome.mode);
+        details["results"] = json!([]);
+        details["asyncId"] = json!(outcome.moved[0]);
+        details["asyncDir"] = json!(dir);
+        details["movedToBackground"] = json!(outcome.moved);
+        if outcome.mode == "parallel" {
+            details["status"] = json!("started");
+            details["children"] = crate::actions::children(&runs);
+            mark_batch_children(&app, &outcome.moved);
         }
-        let runs = collect(&app, &ids);
-        let text = render::progress_text(&runs);
-        if text != last_update {
-            ctx.update(ToolResult::text(text.clone()).details(call_details(&runs, mode)))?;
-            last_update = text;
-        }
-        tokio::time::sleep(Duration::from_millis(150)).await;
+        let text = format!(
+            "The user moved {} to the background; the results arrive as a message when they finish. \
+Use action status with an id to check progress, or action steer to redirect a run.",
+            outcome.moved.join(", ")
+        );
+        return Ok(ToolResult::text(text).details(details));
     }
-    for handle in handles.drain(..) {
-        let _ = handle.await;
-    }
-    let runs = collect(&app, &ids);
-    let failed = runs.iter().all(|r| r.status != Status::Completed);
-    let mut details = call_details(&runs, mode);
-    if mode == "parallel" {
+    let mut details = call_details(&runs, outcome.mode);
+    if outcome.mode == "parallel" {
         add_batch_fields(&mut details, &runs);
+        mark_batch_children(&app, &outcome.moved);
     }
-    let result = ToolResult::text(render::final_text(&runs)).details(details);
+    let mut text = render::final_text(&runs);
+    if !outcome.moved.is_empty() {
+        text = format!(
+            "The user moved {} to the background; their results arrive as a message.\n\n{text}",
+            outcome.moved.join(", ")
+        );
+        details["movedToBackground"] = json!(outcome.moved);
+    }
+    let failed = runs.iter().all(|r| r.status != Status::Completed) && outcome.moved.is_empty();
+    let result = ToolResult::text(text).details(details);
     Ok(if failed { result.failed() } else { result })
 }

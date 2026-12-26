@@ -77,7 +77,11 @@ async fn panel_edits_the_prompt_and_saves() {
     let custom = host.until_method("ui.custom").await;
     let text = lines_of(&custom);
     assert!(text.contains("reviewer global"), "{text}");
-    assert!(text.contains("explore  built-in"), "{text}");
+    assert!(
+        text.lines()
+            .any(|l| l.contains("explore") && l.contains("built-in")),
+        "{text}"
+    );
     let surface = custom["surface"].clone();
     host.answer("ui.editor", json!("New prompt."));
     press(&mut host, &surface, "p").await;

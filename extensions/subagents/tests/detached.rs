@@ -360,7 +360,10 @@ fn start_call(ext: &mut Ext, setup: &Setup) -> (String, PathBuf, u32) {
     let dir = PathBuf::from(details["asyncDir"].as_str().unwrap());
     assert_eq!(dir, setup.agent.join("ext/subagents/runs").join(&id));
     assert_eq!(details["results"], json!([]));
-    assert_eq!(details["runs"][0]["status"], "running");
+    assert_eq!(
+        details["runs"][0]["status"], "queued",
+        "a background run waits for a slot"
+    );
     let child = setup.child_pid();
     let state = dir.join("run.json");
     let started = ext.pump_until(Duration::from_secs(10), |_| {
@@ -468,7 +471,7 @@ fn stopping_an_adopted_run_ends_its_child_and_reports_stopped() {
     let stop = second.tool(json!({ "action": "stop", "id": id }));
     assert_eq!(
         stop["content"][0]["text"],
-        format!("Stopping run {id}."),
+        format!("Stopping run {id} (explore-1)."),
         "{stop}"
     );
     let notified = second.pump_until(Duration::from_secs(15), |ext| !ext.notifies.is_empty());
@@ -593,7 +596,7 @@ fn assigned_parallel_runs_keep_the_root_board_and_only_delegate_descendants() {
 #[test]
 fn a_parallel_call_runs_its_tasks_in_one_runner_and_notifies_once() {
     let setup = Setup::new("Found main");
-    let config = json!({ "piBin": setup.fake.join("fake-pi"), "maxParallel": 2 });
+    let config = json!({ "piBin": setup.fake.join("fake-pi"), "maxBackground": 2 });
     std::fs::write(setup.agent.join("ext/subagents.json"), config.to_string()).unwrap();
     let mut ext = setup.ext(SESSION);
     let tasks =
@@ -620,7 +623,7 @@ fn a_parallel_call_runs_its_tasks_in_one_runner_and_notifies_once() {
     assert_eq!(
         json_of(&state)["runs"][2]["progress"]["turns"],
         0,
-        "maxParallel is 2"
+        "maxBackground is 2"
     );
     setup.release();
     let notified = ext.pump_until(Duration::from_secs(15), |ext| !ext.notifies.is_empty());

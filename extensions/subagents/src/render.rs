@@ -1,7 +1,5 @@
 //! Text for tool updates, the status widget, run details, and the system prompt section.
 
-use pi_ext_sdk::style;
-
 use crate::agent::AgentDef;
 use crate::runs::{Run, Status, first_line, format_duration};
 
@@ -72,42 +70,6 @@ pub fn final_text(runs: &[Run]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n\n")
-}
-
-/// Widget lines for running background runs; empty when none run.
-pub fn widget_lines(runs: &[Run], width: usize) -> Vec<String> {
-    let running: Vec<&Run> = runs
-        .iter()
-        .filter(|run| run.background && run.status == Status::Running)
-        .collect();
-    if running.is_empty() {
-        return Vec::new();
-    }
-    let mut lines = vec![style::truncate(
-        &style::dim(&format!(
-            "subagents \u{b7} {} running \u{b7} /agents runs",
-            running.len()
-        )),
-        width,
-    )];
-    for run in running {
-        let last_tool = run
-            .progress
-            .tools
-            .last()
-            .map(|call| call.name.as_str())
-            .unwrap_or("starting");
-        let line = format!(
-            "{} {} {} \u{b7} {} \u{b7} {}",
-            run.status.glyph(),
-            style::bold(&run.agent),
-            first_line(&run.task, 50),
-            last_tool,
-            format_duration(run.elapsed())
-        );
-        lines.push(style::truncate(&line, width));
-    }
-    lines
 }
 
 /// Detail lines of one run for the runs panel.

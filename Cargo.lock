@@ -768,6 +768,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-clock"
+version = "0.5.39"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "pi-ext-compact-tui"
 version = "0.5.39"
 dependencies = [
@@ -918,6 +927,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-markdown"
+version = "0.5.39"
+dependencies = [
+ "pi-ext-sdk",
+]
+
+[[package]]
 name = "pi-ext-observational-memory"
 version = "0.5.39"
 dependencies = [
@@ -993,6 +1009,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pi-ext-script"
+version = "0.5.39"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "pi-ext-sdk"
 version = "0.5.39"
 dependencies = [
@@ -1042,7 +1065,10 @@ dependencies = [
 name = "pi-ext-subagents"
 version = "0.5.39"
 dependencies = [
+ "pi-ext-clock",
  "pi-ext-e2e",
+ "pi-ext-markdown",
+ "pi-ext-script",
  "pi-ext-sdk",
  "pi-ext-todo-tree",
  "serde",
