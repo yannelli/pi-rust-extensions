@@ -19,7 +19,7 @@ ssh devbox -t pi attach fix     # open it over SSH
 
 In pi, press `←` on an empty prompt to see the agents. `/background` moves the current conversation to the background, and `/daemon` shows the daemon's settings.
 
-The `pi agents`, `pi attach`, and `pi daemon` commands need a pi with [shell commands from extensions](https://github.com/yannelli/pi-rust/blob/main/docs/extensions/native-protocol.md#shell-commands). See [Older pi versions](#older-pi-versions) for pi 0.13.17 and earlier.
+The `pi agents`, `pi attach`, and `pi daemon` commands need a pi with [shell commands from extensions](https://github.com/yannelli/pi-rust/blob/main/docs/extensions/native-protocol.md#shell-commands). After installation, check for `agents` under `Extension Commands` in `pi --help`. If it is missing, see [Older pi versions](#older-pi-versions).
 
 ## Agents view
 
@@ -103,7 +103,7 @@ pi agents new -d -n fix "fix the failing test" && pi agents wait fix && pi logs 
 
 ### Older pi versions
 
-pi 0.13.17 and earlier has no commands from extensions. `/agents`, `/background`, and `/daemon` work in pi, but `←` does nothing, and pi cannot give its terminal to an agent. In a shell, use the marketplace binary: `pi-rust-ext daemon agents` for `pi agents` (`agents attach` for `pi attach`), and `pi-rust-ext daemon` for `pi daemon`.
+On older versions of pi, `/agents`, `/background`, and `/daemon` still work inside pi. The `←` shortcut and terminal handoff require an updated pi. In a shell, use the marketplace binary: `pi-rust-ext daemon agents` for `pi agents` (`agents attach` for `pi attach`), and `pi-rust-ext daemon` for `pi daemon`.
 
 ## States
 
