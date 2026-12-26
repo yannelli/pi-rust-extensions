@@ -36,6 +36,8 @@ fn args_of(
         schema_file: None,
         cache_retention: None,
         delegation: None,
+        depth: 1,
+        max_depth: 2,
         extra_prompt: None,
     })
 }
@@ -82,7 +84,10 @@ fn agent_model_drops_parent_thinking() {
     let spec = args_of(&build, &Overrides::default(), "@file task");
     assert_eq!(flag(&spec.args, "--model"), Some("openai/gpt-x"));
     assert_eq!(flag(&spec.args, "--thinking"), None);
-    assert_eq!(flag(&spec.args, "--exclude-tools"), Some("subagent"));
+    assert_eq!(
+        flag(&spec.args, "--exclude-tools"),
+        Some("subagent,subagent_workflow")
+    );
     assert_eq!(
         flag(&spec.args, "--max-turns"),
         Some("7"),
@@ -140,6 +145,8 @@ fn inherited_thinking_modes_become_their_effort() {
                 schema_file: None,
                 cache_retention: None,
                 delegation: None,
+                depth: 1,
+                max_depth: 2,
                 extra_prompt: None,
             });
             flag(&spec.args, "--thinking").map(str::to_owned)
@@ -193,6 +200,8 @@ fn no_parent_model_passes_no_model_flag() {
         schema_file: None,
         cache_retention: None,
         delegation: None,
+        depth: 1,
+        max_depth: 2,
         extra_prompt: None,
     });
     assert_eq!(flag(&spec.args, "--model"), None);
@@ -220,6 +229,8 @@ fn messaging_passes_the_parent_address_and_keeps_agent_message_in_tool_lists() {
         schema_file: None,
         cache_retention: None,
         delegation: None,
+        depth: 1,
+        max_depth: 2,
         extra_prompt: None,
     });
     assert!(
@@ -266,6 +277,46 @@ fn progress_folds_event_stream() {
 }
 
 #[test]
+fn every_child_counts_toward_the_max_depth() {
+    let build = builtin_agents().remove(1);
+    let spec = command::build(ChildInput {
+        agent: &build,
+        task: "t",
+        run_id: "r",
+        session_file: Path::new("/s.jsonl"),
+        parent: &Inherit::default(),
+        overrides: &Overrides::default(),
+        program: Path::new("pi"),
+        cwd: Path::new("/"),
+        extra_args: &[],
+        parent_address: None,
+        todo: None,
+        handle: "h",
+        max_turns: None,
+        max_cost: None,
+        schema_file: None,
+        cache_retention: None,
+        delegation: None,
+        depth: 3,
+        max_depth: 4,
+        extra_prompt: None,
+    });
+    assert!(
+        spec.env.contains(&("PI_SUBAGENT_DEPTH".into(), "3".into()))
+            && spec
+                .env
+                .contains(&("PI_SUBAGENT_MAX_DEPTH".into(), "4".into())),
+        "a child that cannot delegate keeps its real depth: {:?}",
+        spec.env
+    );
+    let excluded = flag(&spec.args, "--exclude-tools").unwrap();
+    assert!(
+        excluded.split(',').any(|t| t == "subagent_workflow"),
+        "a workflow starts agents too: {excluded}"
+    );
+}
+
+#[test]
 fn disallowed_tools_leave_the_child_tool_list() {
     let mut explore = builtin_agents().remove(0);
     explore.disallowed_tools = vec!["grep".into(), "ls".into()];
@@ -277,7 +328,7 @@ fn disallowed_tools_leave_the_child_tool_list() {
     let spec = args_of(&build, &Overrides::default(), "t");
     assert_eq!(
         flag(&spec.args, "--exclude-tools"),
-        Some("subagent,bash,write")
+        Some("subagent,subagent_workflow,bash,write")
     );
 
     explore.disallowed_tools = explore.tools.clone().unwrap();

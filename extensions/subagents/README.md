@@ -187,6 +187,8 @@ Installed pi packages can bundle agents and [workflow scripts](#workflows). The 
 
 ## Turn limits
 
+By default, runs have no turn or tool-call limit. Agent tool permissions still apply.
+
 `maxTurns` (the call's, else the agent's, else `defaultMaxTurns`; 0 is none) is a soft limit. When the child ends that many turns, it gets a wrap-up warning in its mailbox: `You used your N turns. You have G more turns before you are stopped...`, which asks for a clean final answer with what is done and what is not. The hard limit is `maxTurns + graceTurns` (default 2), passed as pi's `--max-turns`; a run that pi stops there completes with its partial answer and a note. `graceTurns: 0` sends no warning and stops at `maxTurns`.
 
 ## Verification and structured output
@@ -291,7 +293,7 @@ A click selects a row. Outside fullscreen mode the fleet turns on SGR mouse repo
 
 ### Observer
 
-`enter` in the fleet, `/agents observe <id>`, or `@<handle>` opens a live view of one run's conversation, from its session file: the task, the assistant's text, thinking (folded), tool calls with their arguments and output, and messages such as steering. It follows new output until you scroll and again after `end`.
+`enter` in the fleet, `/agents observe <id>`, or `@<handle>` opens a full-screen view of one run's conversation, from its session file: the task, the assistant's text, thinking (folded), tool calls with their arguments and output, and messages such as steering. It follows new output until you scroll and again after `end`.
 
 | Key | Does |
 | --- | --- |
@@ -300,7 +302,7 @@ A click selects a row. Outside fullscreen mode the fleet turns on SGR mouse repo
 | `e` | Expand or fold all |
 | `pgup`/`pgdn`, `space`, `home`/`end` | Scroll; `end` follows again |
 | `m` | Markdown: `off`, `assistant` (assistant text only), `all` (tool output and the task too) |
-| `f` | Overlay or full terminal |
+| `f` | Switch between full screen and a smaller overlay |
 | `←`/`→` | The previous or next run |
 | `s`, `x`, `b`, `r` | Steer, stop, move to the background, resume |
 | `esc`, `q` | Close |
@@ -326,7 +328,7 @@ A click selects a row. Outside fullscreen mode the fleet turns on SGR mouse repo
 | `/agents enable <name>`, `/agents disable <name>`, `/agents eject <name>` | See [Agent files](#enabling-and-disabling-agents) |
 | `/agents schedules`, `/agents workflows`, `/agents help` | The schedules; the saved and running workflows; the commands |
 
-The panel has Agents, Runs, and Settings tabs (`tab` and `shift+tab` switch). With the [daemon](../daemon/README.md) extension, a fourth tab opens Background. You can also open it with `/agents background`. Use `/agents bg` to move a foreground run to the background. The Agents tab shows the list on the left and the form of the selected agent on the right (stacked on terminals narrower than 100 columns). Each list row has the name, a source badge (`built-in`, `global`, `project`, `package <name>`, or `plugin <name>` for an agent that `claude-marketplace` staged), `✎ <scope>` when a file in that scope overrides a built-in or a lower file, the model, and the exposure. The form shows name, description, model, thinking, tools, denied tools (`disallowedTools`), max turns, prompt mode, exposure, and prompt; the other keys are set in the file (`f`). Below it are the file path, the layers, the line that the `subagents` system prompt section shows for the agent, and its recent runs.
+The panel has Agents, Runs, and Settings tabs (`tab` and `shift+tab` switch). With the [daemon](../daemon/README.md) extension, a fourth tab opens Background. You can also open it with `/agents background`. Use `/agents bg` to move a foreground run to the background. The Agents tab shows the list on the left and the form of the selected agent on the right (stacked below 100 columns, where editing opens the form on its own). Each list row has the name, a source badge (`built-in`, `global`, `project`, `package <name>`, or `plugin <name>` for an agent that `claude-marketplace` staged), `✎ <scope>` when a file in that scope overrides a built-in or a lower file, the model, and the exposure. The form shows name, description, model, thinking, tools, denied tools (`disallowedTools`), max turns, prompt mode, exposure, and prompt; the other keys are set in the file (`f`). Below it are the file path, the layers, the line that the `subagents` system prompt section shows for the agent, and its recent runs.
 
 | Where | Keys |
 | --- | --- |
