@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.40] - 2026-12-25
+
+### Added
+
+- **subagents:** add fleet, workflows, and schedules ([d8fda60](https://github.com/yannelli/pi-rust-extensions/commit/d8fda60b9440808d1db7a23fea9223d1c208ee58))
+
 ## [0.5.39] - 2026-12-25
 
 ### Fixed

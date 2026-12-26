@@ -297,7 +297,7 @@
       "name": "subagents",
       "displayName": "Subagents",
       "description": "Delegate tasks to child pi agents in the foreground, background, or in parallel, with steering, resume, worktrees, schedules, scripted workflows, @ mentions, a fleet view, and a live observer.",
-      "version": "0.5.38",
+      "version": "0.5.40",
       "args": [
         "subagents"
       ],
