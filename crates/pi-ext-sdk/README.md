@@ -1,6 +1,6 @@
 # pi-ext-sdk
 
-Created 2026-10-29. Last updated 2026-12-24.
+Created 2026-10-29. Last updated 2026-12-26.
 
 Rust SDK for pi-rust native extensions. pi starts the extension as a child process and talks JSON-RPC 2.0 with it, one JSON object per line on stdin and stdout. The protocol is in `docs/extensions/native-protocol.md` in the pi-rust repo (protocol version 1). The SDK runs the protocol loop. You register tools, commands, and event handlers, and you call pi through a `Host` handle.
 
@@ -56,6 +56,7 @@ pub fn main() -> ExitCode {
 | `.completions(name, \|prefix, host\| ...)` | Adds argument completions to a command that you added before. |
 | `.shortcut(key, description, \|ctx: CommandCtx\| ...)` | Adds a shortcut such as `ctrl+shift+t`. |
 | `.flag(FlagSpec::boolean("plan").default(false))` | Adds a CLI flag. |
+| `.description(include_str!("../describe.json"))` | The command usages and settings documents of `--describe`, as the JSON of a `Description` built in a test-only module (`Description::new().usage("set", Usage::new().arg(Arg::text("value"))).settings(Settings::file("settings", "ext/<name>.json", Schema::object().prop(..)))`). `describe::assert_current` keeps the file current. Only `--describe` parses it; pi never sees it. See `docs/describe.md`. |
 | `.on(event, \|ev: EventCtx\| async { Ok(EventReply) })` | Handles a pi event. `Ok(())` also works and means no change. |
 | `.on_later(event, ...)` | Like `.on`, but pi sends the event only after `host.subscribe_events(&[event])`. pi sends every subscribed event with its payload and a snapshot, so subscribe only when the extension needs the event, for example after its config turns a feature on. |
 | `.provider(name, config)` | Declares a provider (`baseUrl`, `api`, `apiKey`, `headers`, `models`, `oauth`). `OAuthSpec::builtin("anthropic").name("Anthropic #2").to_value()` gives it a login flow of pi. |
@@ -70,7 +71,7 @@ pub fn main() -> ExitCode {
 | `.on_shutdown(\|host\| ...)` | Runs one time on `shutdown`, `exit`, or EOF. The limit is 1.5 seconds. |
 | `.on_surface(\|event: SurfaceEvent, host\| ...)` | Runs when pi resizes or removes a widget or the footer. |
 | `.on_theme_change(\|theme: Theme, host\| ...)` | Runs when the TUI theme changes. `Theme::fg(token, text)` and `Theme::rgb(token)` use pi's colors. |
-| `.run()` | Builds a tokio runtime and serves stdin and stdout. Returns `ExitCode::FAILURE` on a protocol failure. |
+| `.run()` | Builds a tokio runtime and serves stdin and stdout. Returns `ExitCode::FAILURE` on a protocol failure. With `--describe` among the arguments, it prints the describe document and exits instead; see `docs/describe.md`. |
 | `.serve(reader, writer)` | Serves any `AsyncRead` and `AsyncWrite`. Use it in tests with `tokio::io::duplex`. |
 
 All handlers are closures that return a future: `|args, ctx| async move { ... }`. The handler result type is `pi_ext_sdk::Result<T>`.
@@ -187,6 +188,7 @@ fn ext() -> Extension {
 - `list`: `ListOverflow::read(&host).await` reads the top-level `listOverflow` setting (`truncate`, `wrap`, `scroll`; absent or invalid means truncate). `.row(prefix, text, width, selected, offset)` returns fitted lines with a fixed prefix and hanging indent. Wrap-mode callers budget by rendered lines and keep the selected row visible. For scroll mode, use `ListScroll::TICK` with a panel timer, call `tick(now, max_offset)`, and redraw when it returns `true`. Reset the clock on selection, text, or width changes. Scrolling pauses for 1 second, advances one column per 100 ms tick, and returns to the start. `PI_REDUCED_MOTION=1` makes `read` fall back to truncate. The `/deferred` panel uses this setting for its item and rule lists.
 - `paths`: `agent_dir()` (`$PI_CODING_AGENT_DIR` or `~/.pi/agent`), `project_dir(cwd)` (`<cwd>/.pi`), `extension_dir(base, name)` (`<base>/extensions-data/<name>`). Use `host.agent_dir()` after `initialize`.
 - `json`: `merge_patch`, `merge_patch_compose`, `merge_patch_diff`.
+- `schema`: `Schema` builds settings schemas in the subset hosts draw. `schema::check(&schema)` rejects keywords outside it, `schema::validate(&schema, &value)` lists problems with JSON pointers, and `schema::sample(&schema)` builds a value from defaults and examples for tests against your parser. `describe::check(&extension)` checks every schema, location, and usage of an extension.
 - Logging: `pi_ext_sdk::info!`, `warn!`, `error!`, `debug!` write to stderr. Warnings and errors always print. Set `PI_EXT_LOG=info` or `PI_EXT_LOG=debug` for more. Do not write to stdout: stdout carries only protocol lines.
 
 ## Errors

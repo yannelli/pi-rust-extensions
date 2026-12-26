@@ -2,6 +2,7 @@
 
 mod bus;
 mod ctx;
+pub mod describe;
 mod dispatch;
 mod error;
 pub mod event_types;
@@ -20,6 +21,7 @@ mod protocol;
 mod registry;
 pub mod render;
 mod reply;
+pub mod schema;
 mod server;
 mod snapshot;
 mod spec;
@@ -63,6 +65,8 @@ pub use tokio;
 
 /// Common imports for extension crates.
 pub mod prelude {
+    pub use crate::describe::{Arg, Description, Opt, Settings, Usage};
+    pub use crate::schema::Schema;
     pub use crate::{
         CommandCtx, CustomMessage, DeliverAs, Error, EventCtx, EventReply, Extension, FlagSpec,
         Host, Key, Panel, PanelEvent, Placement, Rendered, Result, Snapshot, SurfaceEvent, Theme,

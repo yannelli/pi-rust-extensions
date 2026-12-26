@@ -1189,6 +1189,7 @@ dependencies = [
  "pi-ext-plan-mode",
  "pi-ext-recap",
  "pi-ext-rewind",
+ "pi-ext-sdk",
  "pi-ext-simple-goal",
  "pi-ext-ssh",
  "pi-ext-statusline",
@@ -1200,6 +1201,7 @@ dependencies = [
  "pi-ext-typesafe",
  "pi-ext-web-search",
  "pi-ext-workflows",
+ "serde_json",
 ]
 
 [[package]]
