@@ -81,8 +81,9 @@ pub async fn handshake(
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
     if reply.protocol != PROTOCOL_VERSION {
         return Err(io::Error::other(format!(
-            "the daemon speaks protocol {}, this client {PROTOCOL_VERSION}; restart the daemon with `pi-rust-ext daemon restart`",
-            reply.protocol
+            "the daemon speaks protocol {}, this client {PROTOCOL_VERSION}; {} restarts it",
+            reply.protocol,
+            crate::cli::daemon_hint("restart")
         )));
     }
     Ok(reply)
@@ -216,6 +217,24 @@ impl Client {
         .await
     }
 
+    /// [`Client::send`], and starts pi again with the prompt when the session ended (`via: start`).
+    pub async fn send_or_start(
+        &self,
+        session: &str,
+        text: &str,
+        mode: &str,
+        env: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Value, Error> {
+        let params = json!({ "id": session, "text": text, "mode": mode, "env": env });
+        self.call_value(methods::SEND, params).await
+    }
+
+    /// Sends a request whose result only shows in the events.
+    pub fn call_detached(&self, method: &'static str, params: Value) {
+        let peer = self.peer.clone();
+        tokio::spawn(async move { peer.call(method, params).await });
+    }
+
     pub async fn abort(&self, session: &str) -> Result<Value, Error> {
         self.call_value(methods::ABORT, json!({ "id": session }))
             .await
@@ -307,7 +326,7 @@ pub async fn bridge(
     bridge: BridgeHello,
     handler: peer::Handler,
 ) -> io::Result<(Peer, HelloReply)> {
-    let mut hello = new_hello(paths, ConnMode::Bridge, "pi-daemon-bridge");
+    let mut hello = new_hello(paths, ConnMode::Bridge, "pi");
     hello.bridge = Some(bridge);
     let (reply, reader, writer) = open(paths, &hello).await?;
     let peer = Peer::start(reader, writer, Some(handler), None);

@@ -99,21 +99,52 @@ impl DetachKey {
     }
 }
 
-/// Cuts raw input into keys: escape sequences, Alt+key pairs, a bracketed paste, or single UTF-8
-/// characters. An unfinished escape sequence at the end stays one key.
-pub fn split_keys(data: &str) -> Vec<String> {
-    const PASTE_START: &str = "\x1b[200~";
-    const PASTE_END: &str = "\x1b[201~";
+const PASTE_START: &str = "\x1b[200~";
+const PASTE_END: &str = "\x1b[201~";
+
+/// Turns reads of a terminal into keys. A paste or a character that a read cut in two waits for
+/// the rest, so the lines of a long paste never arrive as Enter keys.
+#[derive(Default)]
+pub struct KeyBuffer {
+    held: Vec<u8>,
+}
+
+impl KeyBuffer {
+    pub fn feed(&mut self, bytes: &[u8]) -> Vec<String> {
+        self.held.extend_from_slice(bytes);
+        let complete = match std::str::from_utf8(&self.held) {
+            Ok(_) => self.held.len(),
+            Err(err) if err.error_len().is_none() => err.valid_up_to(),
+            Err(_) => self.held.len(),
+        };
+        let text = String::from_utf8_lossy(&self.held[..complete]).into_owned();
+        let open_paste = text
+            .rfind(PASTE_START)
+            .filter(|start| !text[*start..].contains(PASTE_END));
+        if let Some(start) = open_paste {
+            let keys = split_keys(&text[..start]);
+            let rest = self.held.split_off(complete);
+            self.held = text.as_bytes()[start..].to_vec();
+            self.held.extend(rest);
+            return keys;
+        }
+        self.held.drain(..complete);
+        split_keys(&text)
+    }
+}
+
+/// Cuts raw input into keys: escape sequences, Alt+key pairs, a bracketed paste with its
+/// markers, or single UTF-8 characters. An unfinished escape sequence at the end stays one key.
+fn split_keys(data: &str) -> Vec<String> {
     let mut keys = Vec::new();
     let mut rest = data;
     while !rest.is_empty() {
-        if let Some(after) = rest.strip_prefix(PASTE_START) {
-            let (paste, tail) = match after.find(PASTE_END) {
-                Some(end) => (&after[..end], &after[end + PASTE_END.len()..]),
-                None => (after, ""),
-            };
-            keys.push(paste.replace(['\r', '\n'], " "));
-            rest = tail;
+        if rest.starts_with(PASTE_START) {
+            let end = rest
+                .find(PASTE_END)
+                .map_or(rest.len(), |at| at + PASTE_END.len());
+            keys.push(rest[..end].to_owned());
+            rest = &rest[end..];
             continue;
         }
         let len = key_len(rest);

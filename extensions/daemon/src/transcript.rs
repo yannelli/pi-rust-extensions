@@ -1,7 +1,7 @@
 //! Short transcripts from pi session entries: the JSONL lines of a session file, or the entries of
 //! `session.getBranch`. Both have `{ type: "message", message: { role, content } }`.
 
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -141,6 +141,18 @@ pub fn read_file(path: &Path, limit: usize) -> io::Result<Vec<TranscriptItem>> {
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     Ok(from_entries(entries.iter(), limit))
+}
+
+/// The first user prompt near the start of a session file.
+pub fn first_prompt(path: &Path) -> Option<String> {
+    let file = std::fs::File::open(path).ok()?;
+    let lines = io::BufReader::new(file).lines().take(50);
+    lines
+        .map_while(Result::ok)
+        .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+        .flat_map(|entry| items(&entry))
+        .find(|item| item.role == "user")
+        .map(|item| item.text)
 }
 
 /// The file of the pi session with this id: `<agentDir>/sessions/*/*_<id>.jsonl`.

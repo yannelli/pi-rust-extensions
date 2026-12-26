@@ -11,12 +11,14 @@ use crate::term::{self, DetachKey, ModeTracker, RawTerminal, StdinReader};
 /// How an attach ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum End {
-    /// The user pressed the detach key.
+    /// The user pressed a detach key.
     Detached,
     /// pi exited.
     Exited(String),
     /// Another client asked this one to attach to another session.
     Switch(String),
+    /// The user asked pi for the agents view.
+    Agents,
     /// The daemon or another client detached this one.
     Kicked(String),
     /// The connection to the daemon ended.
@@ -35,9 +37,15 @@ pub async fn run(
     if !term::stdin_is_terminal() || !term::stdout_is_terminal() {
         return Err(io::Error::other("attach needs a terminal"));
     }
-    let detach = DetachKey::parse(&config.detach_key)
-        .or_else(|_| DetachKey::parse("ctrl+\\"))
-        .map_err(io::Error::other)?;
+    let mut detach = vec![
+        DetachKey::parse(&config.detach_key)
+            .or_else(|_| DetachKey::parse("ctrl+\\"))
+            .map_err(io::Error::other)?,
+    ];
+    if cfg!(unix) {
+        // pi would suspend itself, and no shell is left to continue it.
+        detach.push(DetachKey::parse("ctrl+z").map_err(io::Error::other)?);
+    }
     let (cols, rows) = term::size();
     let request = AttachRequest {
         session: session.to_owned(),
@@ -45,7 +53,7 @@ pub async fn run(
         rows,
         read_only,
     };
-    let stream = client::attach(paths, request, "pi-daemon-attach").await?;
+    let stream = client::attach(paths, request, "terminal").await?;
     let info = stream.reply.session.clone().unwrap_or_default();
     let notices = Notices::new(config.notify.terminal);
     let raw = RawTerminal::enable()?;
@@ -135,7 +143,7 @@ impl Resizes {
 async fn pump(
     stream: client::AttachStream,
     stdin: &mut StdinReader,
-    detach: &DetachKey,
+    detach: &[DetachKey],
     tracker: &mut ModeTracker,
     mut notices: Notices,
     mut size: (u16, u16),
@@ -161,6 +169,7 @@ async fn pump(
                 Ok(Some((frame::CONTROL, data))) => match serde_json::from_slice::<Control>(&data) {
                     Ok(Control::Exited { reason, .. }) => return End::Exited(reason),
                     Ok(Control::Switch { to }) => return End::Switch(to),
+                    Ok(Control::Agents) => return End::Agents,
                     Ok(Control::Detached { reason }) => return End::Kicked(reason),
                     Ok(Control::Notice { name, kind, text, .. }) => {
                         notices.push(&name, kind, &text);
@@ -179,7 +188,7 @@ async fn pump(
                 let Some(bytes) = input else {
                     return End::Lost;
                 };
-                if let Some((start, _)) = detach.find(&bytes) {
+                if let Some((start, _)) = detach.iter().filter_map(|key| key.find(&bytes)).min() {
                     if start > 0 {
                         let _ = frame::write(&mut writer, frame::INPUT, &bytes[..start]).await;
                     }

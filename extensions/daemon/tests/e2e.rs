@@ -1,5 +1,6 @@
-//! The daemon with the real pi (`PI_BIN`) and the mock model: the bridge reports the session,
-//! `send` reaches pi through it, and `run` serves RPC. The tests skip without a pi binary.
+//! The daemon with the real pi (`PI_BIN`) and the mock model: the bridge reports the agent, also a
+//! run that began before it connected, `send` reaches pi through it, and the proxy serves RPC. The
+//! tests skip without a pi binary.
 
 #![cfg(unix)]
 
@@ -42,12 +43,12 @@ fn a_terminal_session_reports_through_the_bridge_and_takes_prompts() {
     let Some(daemon) = daemon_with_pi(&provider) else {
         return;
     };
-    daemon.ok(&["new", "-d", "-n", "e2e"]);
+    daemon.agents(&["new", "-d", "-n", "e2e"]);
     let session = daemon.wait_for("e2e", "the bridge reported", bridged);
     assert_eq!(session["status"]["model"], "mock/mock-model");
     assert!(session["piSessionFile"].is_string(), "{session:#}");
 
-    let out = daemon.run(&["send", "e2e", "say done", "--wait"]);
+    let out = daemon.run(&["agents", "send", "e2e", "say done", "--wait"]);
     assert!(
         out.status.success(),
         "{}",
@@ -60,7 +61,7 @@ fn a_terminal_session_reports_through_the_bridge_and_takes_prompts() {
     assert_eq!(session["state"], "idle");
     assert_eq!(provider.requests().len(), 1);
 
-    let tail = daemon.ok(&["tail", "e2e"]);
+    let tail = daemon.agents(&["logs", "e2e"]);
     assert!(
         tail.contains("say done") && tail.contains("all done"),
         "{tail}"
@@ -68,12 +69,35 @@ fn a_terminal_session_reports_through_the_bridge_and_takes_prompts() {
 }
 
 #[test]
-fn run_serves_rpc_from_a_pi_in_the_daemon() {
+fn a_task_from_the_command_line_ends_as_done_and_goes_on_after_a_stop() {
+    let turns = vec![Turn::text("first answer"), Turn::text("second answer")];
+    let provider = MockProvider::start(turns).unwrap();
+    let Some(daemon) = daemon_with_pi(&provider) else {
+        return;
+    };
+    daemon.agents(&["bg", "--bg", "--", "check the build"]);
+    let said = |text: &'static str| {
+        move |s: &Value| s["attention"] == "done" && s["status"]["lastText"] == text
+    };
+    daemon.wait_for("check-build", "the first run ended", said("first answer"));
+    daemon.agents(&["stop", "check-build"]);
+    daemon.agents(&["send", "check-build", "go on"]);
+    let session = daemon.wait_for("check-build", "the second run", said("second answer"));
+    assert_eq!(session["status"]["lastPrompt"], "go on");
+    let messages = provider.requests()[1]["messages"].to_string();
+    assert!(
+        messages.contains("first answer"),
+        "one conversation: {messages}"
+    );
+}
+
+#[test]
+fn the_proxy_serves_rpc_from_a_pi_in_the_daemon() {
     let provider = MockProvider::start(Vec::new()).unwrap();
     let Some(daemon) = daemon_with_pi(&provider) else {
         return;
     };
-    let mut pipe = daemon.spawn_run(&["--mode", "rpc"]);
+    let mut pipe = daemon.spawn_proxy(&["--daemon", "--mode", "rpc"]);
     pipe.send(r#"{"id":"state-1","type":"get_state"}"#);
     let response = (0..50)
         .map(|_| pipe.line())

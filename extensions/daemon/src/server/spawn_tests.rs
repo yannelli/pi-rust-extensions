@@ -45,9 +45,12 @@ fn a_revive_opens_the_reported_file_or_the_session_id() {
     let mut info = session(Kind::Pty, &["--continue", "--session-id=old", "-e", "x"]);
     info.pi_session_file = Some(path.clone());
     assert_eq!(
-        start_args(&info, Some("not again"), false),
-        strings(&["--session", &path, "-e", "x"])
+        start_args(&info, Some("go on"), false),
+        strings(&["--session", &path, "-e", "x", "--", "go on"])
     );
+    // pi reads an argument that starts with @ as a file.
+    let args = start_args(&info, Some("@src explain"), false);
+    assert_eq!(args.last().unwrap(), " @src explain");
     info.pi_session_file = Some("/does/not/exist.jsonl".into());
     assert_eq!(
         start_args(&info, None, false),
@@ -113,7 +116,7 @@ fn programs_resolve_in_the_session_path() {
         bin.to_string_lossy()
     );
     let missing = resolve_program("not-there", &env).unwrap_err();
-    assert!(missing.contains("piBin"), "{missing}");
+    assert!(missing.contains("not on PATH"), "{missing}");
     assert!(
         resolve_program("/no/such/pi", &env)
             .unwrap_err()

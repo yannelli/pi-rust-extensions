@@ -5,7 +5,7 @@ mod modes;
 mod raw;
 mod stdin;
 
-pub use input::{DetachKey, split_keys};
+pub use input::{DetachKey, KeyBuffer};
 pub use modes::ModeTracker;
 pub use raw::{RawTerminal, size};
 pub use stdin::StdinReader;

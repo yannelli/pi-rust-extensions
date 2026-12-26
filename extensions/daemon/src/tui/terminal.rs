@@ -1,85 +1,143 @@
-//! The browser as a full-screen terminal program. Enter attaches the terminal to a session;
-//! detaching returns to the browser.
+//! The pages as full-screen terminal programs. An opened agent takes the terminal over; when it
+//! lets go, the agents view comes back or the program ends.
 
 use std::io::{self, Write};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use pi_ext_sdk::Key;
 use pi_ext_sdk::style::visible_width;
 
-use super::driver::{Driver, Outcome};
-use super::model::{Browser, Caps, Tone};
-use super::render::{AnsiPaint, render};
+use super::View;
+use super::agents::{self, AgentsView};
+use super::paint::{AnsiPaint, Tone};
+use super::settings::SettingsView;
 use crate::attach::{self, End};
+use crate::cli::{self, Paint};
 use crate::config::Config;
 use crate::paths::Paths;
-use crate::term::{self, RawTerminal, StdinReader};
+use crate::term::{self, KeyBuffer, RawTerminal, StdinReader};
 
-const ENTER: &[u8] = b"\x1b[?1049h\x1b[?25l\x1b[?2004h";
-const LEAVE: &[u8] = b"\x1b[?2004l\x1b[?25h\x1b[?1049l";
+/// The alternate screen without a cursor, with bracketed paste, and with the kitty keyboard
+/// protocol where the terminal has it, which tells Shift+Enter and Ctrl+Enter from Enter.
+const ENTER: &[u8] = b"\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[>1u";
+const LEAVE: &[u8] = b"\x1b[<u\x1b[?2004l\x1b[?25h\x1b[?1049l";
 
-pub async fn browse(paths: Paths) -> ExitCode {
+/// What `agents` starts with.
+#[derive(Debug, Default)]
+pub struct Start {
+    /// Opens this session first. Leaving it ends the program.
+    pub open: Option<String>,
+    /// Leaving the first session shows the view instead.
+    pub view_after: bool,
+    pub read_only: bool,
+    /// The view shows only sessions that match this.
+    pub find: Option<String>,
+    pub cwd: Option<String>,
+}
+
+fn fail(err: impl std::fmt::Display) -> ExitCode {
+    eprintln!("pi: {err}");
+    ExitCode::FAILURE
+}
+
+/// Runs the agents view and the agents opened from it.
+pub async fn agents(paths: Paths, start: Start) -> ExitCode {
     let (config, warning) = Config::load(&paths.config);
-    let caps = Caps {
-        attach: true,
-        switch_from: None,
-        prog: crate::cli::prog(),
-    };
-    let cwd = std::env::current_dir()
-        .map(|d| d.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let mut browser = Browser::new(caps, cwd, config);
-    if let Some(warning) = warning {
-        browser.tell(Tone::Bad, warning);
-    }
-    let mut driver = Driver::open(paths, browser).await;
+    let cwd = start.cwd.unwrap_or_else(|| {
+        std::env::current_dir()
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    });
     let mut stdin = StdinReader::start();
+    let mut view: Option<AgentsView> = None;
+    let from_shell = start.open.is_some() && !start.view_after;
+    let mut target = start.open;
+    // The session that Esc returns to, after its pi asked for the view.
+    let mut back: Option<String> = None;
     loop {
-        let raw = match RawTerminal::enable() {
-            Ok(raw) => raw,
-            Err(err) => {
-                eprintln!("pi daemon: {err}");
-                return ExitCode::FAILURE;
-            }
-        };
-        let _ = io::stdout().write_all(ENTER);
-        let outcome = screen(&mut driver, &mut stdin).await;
-        let _ = io::stdout().write_all(LEAVE);
-        let _ = io::stdout().flush();
-        match outcome {
-            Outcome::Quit | Outcome::Continue => {
-                drop(raw);
+        if let Some(id) = target.take() {
+            let ended = attach::run(&paths, &config, &id, start.read_only, &mut stdin).await;
+            let (info, end) = match ended {
+                Ok(ended) => ended,
+                Err(err) if from_shell && view.is_none() => return fail(err),
+                Err(err) => {
+                    let shown = open_view(&mut view, &paths, &cwd, &config).await;
+                    shown.state.back = None;
+                    shown.state.tell(Tone::Bad, err.to_string());
+                    continue;
+                }
+            };
+            let name = info.label().to_owned();
+            let text = match end {
+                End::Switch(to) => {
+                    target = Some(to);
+                    continue;
+                }
+                End::Agents => None,
+                End::Detached => Some(format!("left {name} running")),
+                End::Exited(reason) => Some(format!("{name}: {reason}")),
+                End::Kicked(reason) => Some(format!("left {name}: {reason}")),
+                End::Lost => Some("lost the connection to the daemon".to_owned()),
+            };
+            if let Some(text) = &text
+                && from_shell
+            {
+                let paint = Paint::stdout();
+                println!("{}", paint.dim(text));
+                let back = cli::agents_hint(&format!("attach {name}"));
+                println!("{}", paint.dim(&format!("back: {back}")));
                 return ExitCode::SUCCESS;
             }
-            Outcome::Attach { id, read_only } => {
-                drop(raw);
-                let mut target = id;
-                loop {
-                    let config = driver.browser.config.clone();
-                    match attach::run(&driver.paths, &config, &target, read_only, &mut stdin).await
-                    {
-                        Ok((info, End::Switch(to))) => {
-                            let _ = info;
-                            target = to;
-                            continue;
-                        }
-                        Ok((info, end)) => {
-                            let text = match end {
-                                End::Detached => format!("detached from {}", info.label()),
-                                End::Exited(reason) => format!("{} {reason}", info.label()),
-                                End::Kicked(reason) => format!("detached: {reason}"),
-                                End::Lost => "lost the connection to the daemon".into(),
-                                End::Switch(_) => String::new(),
-                            };
-                            driver.browser.tell(Tone::Info, text);
-                        }
-                        Err(err) => driver.browser.tell(Tone::Bad, err.to_string()),
-                    }
-                    break;
-                }
+            let shown = open_view(&mut view, &paths, &cwd, &config).await;
+            shown.state.selected = Some(info.id.clone());
+            back = text.is_none().then(|| info.id.clone());
+            shown.state.back = back.is_some().then(|| name.clone());
+            if let Some(text) = text {
+                shown.state.tell(Tone::Info, text);
+            }
+            continue;
+        }
+        let first = view.is_none();
+        let shown = open_view(&mut view, &paths, &cwd, &config).await;
+        if first {
+            if let Some(find) = &start.find {
+                shown.state.find(find);
+            }
+            if let Some(warning) = &warning {
+                shown.state.tell(Tone::Bad, warning.clone());
             }
         }
+        match show(shown, &mut stdin).await {
+            Err(err) => return fail(err),
+            Ok(None | Some(agents::End::Quit { back: false })) => return ExitCode::SUCCESS,
+            Ok(Some(agents::End::Quit { back: true })) => match back.take() {
+                Some(id) => target = Some(id),
+                None => return ExitCode::SUCCESS,
+            },
+            Ok(Some(agents::End::Open(id))) => target = Some(id),
+        }
+    }
+}
+
+async fn open_view<'a>(
+    view: &'a mut Option<AgentsView>,
+    paths: &Paths,
+    cwd: &str,
+    config: &Config,
+) -> &'a mut AgentsView {
+    let shown = match view.take() {
+        Some(shown) => shown,
+        None => AgentsView::open(paths.clone(), cwd.to_owned(), config).await,
+    };
+    view.insert(shown)
+}
+
+/// `pi daemon`: the settings page.
+pub async fn settings(paths: Paths) -> ExitCode {
+    let mut view = SettingsView::open(paths).await;
+    match show(&mut view, &mut StdinReader::start()).await {
+        Ok(_) => ExitCode::SUCCESS,
+        Err(err) => fail(err),
     }
 }
 
@@ -117,14 +175,29 @@ impl Resizes {
     }
 }
 
-fn draw(driver: &Driver, size: (u16, u16)) {
-    let lines = render(
-        &driver.browser,
-        &AnsiPaint,
-        size.0 as usize,
-        size.1 as usize,
-    );
-    let mut frame = String::with_capacity(lines.len() * (size.0 as usize + 8));
+/// The alternate screen in raw mode, left on drop.
+struct Screen {
+    _raw: RawTerminal,
+}
+
+impl Screen {
+    fn enter() -> io::Result<Screen> {
+        let raw = RawTerminal::enable()?;
+        io::stdout().write_all(ENTER)?;
+        Ok(Screen { _raw: raw })
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let mut stdout = io::stdout();
+        let _ = stdout.write_all(LEAVE);
+        let _ = stdout.flush();
+    }
+}
+
+fn draw(lines: &[String], width: usize) {
+    let mut frame = String::with_capacity(lines.len() * (width + 8));
     frame.push_str("\x1b[?2026h\x1b[H");
     for (i, line) in lines.iter().enumerate() {
         if i > 0 {
@@ -134,7 +207,7 @@ fn draw(driver: &Driver, size: (u16, u16)) {
         frame.push_str("\x1b[0m");
         // After a full-width line the cursor sits on the last column, where erasing would
         // remove that column's character.
-        if visible_width(line) < size.0 as usize {
+        if visible_width(line) < width {
             frame.push_str("\x1b[K");
         }
     }
@@ -144,65 +217,49 @@ fn draw(driver: &Driver, size: (u16, u16)) {
     let _ = stdout.flush();
 }
 
-async fn screen(driver: &mut Driver, stdin: &mut StdinReader) -> Outcome {
+/// Shows a page until it ends; `None` when the terminal closed.
+async fn show<V: View>(view: &mut V, stdin: &mut StdinReader) -> io::Result<Option<V::End>> {
+    let _screen = Screen::enter()?;
     let mut size = term::size();
     let mut resizes = Resizes::new();
-    let mut tick = tokio::time::interval(Duration::from_millis(100));
+    let mut keys = KeyBuffer::default();
+    let mut tick = tokio::time::interval(Duration::from_millis(120));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut quiet_ticks = 0u32;
-    driver.refresh_preview(true).await;
-    draw(driver, size);
+    let mut shown: Vec<String> = Vec::new();
     loop {
+        let lines = view.lines(&AnsiPaint, size.0 as usize, size.1 as usize);
+        if lines != shown {
+            draw(&lines, size.0 as usize);
+            shown = lines;
+        }
         tokio::select! {
             input = stdin.recv() => {
                 let Some(bytes) = input else {
-                    return Outcome::Quit;
+                    return Ok(None);
                 };
-                let text = String::from_utf8_lossy(&bytes).into_owned();
-                for raw in term::split_keys(&text) {
-                    let key = paste_or_key(&raw);
-                    let action = driver.browser.key(&key);
-                    match driver.run(action).await {
-                        Outcome::Continue => {}
-                        other => return other,
+                for raw in keys.feed(&bytes) {
+                    if let Some(end) = view.key(super::key_of(&raw)).await {
+                        return Ok(Some(end));
                     }
                 }
-                draw(driver, size);
             }
-            event = driver.next_event() => {
-                driver.on_event(event).await;
-                driver.refresh_preview(false).await;
-                draw(driver, size);
-            }
+            event = view.next_event() => view.on_event(event).await,
             _ = resizes.next() => {
                 let now = term::size();
                 if now != size {
                     size = now;
-                    draw(driver, size);
+                    shown.clear();
                 }
             }
             _ = tick.tick() => {
-                // Spinners move ten times a second while a session works; otherwise the clock
-                // in the ages moves once a second.
+                // Working marks move with each tick; otherwise the ages move once a second.
                 quiet_ticks += 1;
-                if driver.browser.animating() || quiet_ticks >= 10 {
+                if view.animating() || quiet_ticks >= 8 {
                     quiet_ticks = 0;
-                    driver.browser.frame = driver.browser.frame.wrapping_add(1);
-                    driver.refresh_preview(false).await;
-                    draw(driver, size);
+                    view.tick().await;
                 }
             }
         }
     }
-}
-
-/// A bracketed paste arrives as one key; it becomes text.
-fn paste_or_key(raw: &str) -> Key {
-    if let Some(inner) = raw
-        .strip_prefix("\x1b[200~")
-        .map(|rest| rest.strip_suffix("\x1b[201~").unwrap_or(rest))
-    {
-        return Key::Text(inner.to_owned());
-    }
-    Key::parse(raw)
 }

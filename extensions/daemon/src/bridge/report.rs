@@ -45,8 +45,16 @@ pub fn from_snapshot(snapshot: &Snapshot) -> StatusUpdate {
     }
 }
 
-/// `bash: cargo test`, `read: src/main.rs`.
+/// `bash: cargo test`, `read: src/main.rs`, or the question of a tool that asks the user.
 pub fn tool_line(name: &str, args: &Value) -> String {
+    if is_asking_tool(name) {
+        let question = [&args["question"], &args["questions"][0]["question"]]
+            .into_iter()
+            .find_map(Value::as_str);
+        if let Some(question) = question {
+            return util::first_line(question, 200);
+        }
+    }
     const KEYS: &[&str] = &[
         "command",
         "path",
@@ -82,7 +90,7 @@ pub fn message_text(message: &Value) -> String {
     }
 }
 
-fn cut(text: &str, max: usize) -> String {
+pub fn cut(text: &str, max: usize) -> String {
     let text = text.trim();
     if text.chars().count() <= max {
         return text.to_owned();

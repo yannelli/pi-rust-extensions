@@ -39,6 +39,9 @@ pub mod methods {
     pub const DETACH_CLIENTS: &str = "sessions.detachClients";
     pub const SWITCH: &str = "sessions.switch";
     pub const MARK_SEEN: &str = "sessions.markSeen";
+    pub const PIN: &str = "sessions.pin";
+    pub const SHOW_AGENTS: &str = "sessions.showAgents";
+    pub const RELEASED: &str = "sessions.released";
     pub const SUBSCRIBE: &str = "events.subscribe";
     pub const PUBLISH: &str = "events.publish";
     /// Notification from the daemon with an [`super::Event`].
@@ -88,7 +91,7 @@ pub struct Hello {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ClientHello {
-    /// For example `pi-daemon-cli`, `pi-daemon-tui`, or the name of another tool.
+    /// For example `cli`, `agents`, or the name of another tool.
     pub name: String,
     pub version: String,
     pub pid: u32,
@@ -329,6 +332,9 @@ pub struct SessionInfo {
     /// Stops once no client is attached and pi is not working.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub transient: bool,
+    /// Stays at the top of the agents view, and neither idle stops nor `keepEnded` apply.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 impl SessionInfo {
@@ -360,10 +366,11 @@ pub struct CreateRequest {
     /// Creates a git worktree of `cwd` and runs the session in it.
     pub worktree: Option<WorktreeRequest>,
     pub kind: Kind,
-    /// Starts pi once this process exited, up to 15 seconds: `/detach` hands its own conversation
-    /// to the daemon, and two pi processes must not write one session file.
+    /// Starts pi once this process exited or `sessions.released` came, at most 15 seconds later:
+    /// `/background` hands its own conversation to the daemon, and two pi processes must not write
+    /// one session file.
     pub wait_pid: Option<u32>,
-    /// Stops the session once no client is attached and pi is not working: an unnamed `run`
+    /// Stops the session once no client is attached and pi is not working: a proxy without a name
     /// must not leave a pi behind each time an editor restarts.
     pub transient: bool,
 }
@@ -432,6 +439,8 @@ pub enum Control {
     },
     /// Daemon to client: attach to another session (`sessions.switch`).
     Switch { to: String },
+    /// Daemon to client: show the agents view (`sessions.showAgents`).
+    Agents,
     /// Daemon to client: the daemon detached this client.
     Detached { reason: String },
     /// Daemon to client: another session wants attention.

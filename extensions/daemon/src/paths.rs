@@ -6,6 +6,23 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+static STATE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Sets the state directory of this process, as `PI_DAEMON_DIR` does.
+pub fn set_state_dir(dir: PathBuf) {
+    let _ = STATE_DIR.set(dir);
+}
+
+/// The state directory that the user chose; `None` for the one in the agent directory.
+pub fn custom_state_dir() -> Option<PathBuf> {
+    let from_env = || std::env::var_os("PI_DAEMON_DIR").filter(|d| !d.is_empty());
+    STATE_DIR
+        .get()
+        .cloned()
+        .or_else(|| from_env().map(PathBuf::from))
+}
 
 /// The files of one daemon.
 #[derive(Debug, Clone)]
@@ -35,10 +52,7 @@ impl Paths {
     }
 
     pub fn for_agent_dir(agent_dir: &Path) -> Paths {
-        let dir = match std::env::var_os("PI_DAEMON_DIR").filter(|d| !d.is_empty()) {
-            Some(dir) => PathBuf::from(dir),
-            None => agent_dir.join("ext").join("daemon"),
-        };
+        let dir = custom_state_dir().unwrap_or_else(|| agent_dir.join("ext").join("daemon"));
         let endpoint = endpoint_for(&dir);
         Paths {
             agent_dir: agent_dir.to_path_buf(),

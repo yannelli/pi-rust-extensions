@@ -66,7 +66,8 @@ fn strip_session_flags(args: &[String]) -> Vec<String> {
 }
 
 /// The arguments of one start. The first start uses the session's own flags, or a new
-/// `--session-id`; later starts open the conversation pi reported last.
+/// `--session-id`; later starts open the conversation pi reported last. A `prompt` follows as
+/// the first message.
 fn start_args(info: &SessionInfo, prompt: Option<&str>, first: bool) -> Vec<String> {
     let no_session = info.args.iter().any(|a| a == "--no-session");
     let mut args = if first || no_session {
@@ -105,14 +106,15 @@ fn start_args(info: &SessionInfo, prompt: Option<&str>, first: bool) -> Vec<Stri
             .splice(0..0, ["--mode".to_owned(), "acp".to_owned()])
             .for_each(drop),
     }
-    if first
-        && info.kind == Kind::Pty
+    if info.kind == Kind::Pty
         && let Some(prompt) = prompt.filter(|p| !p.trim().is_empty())
     {
         if !args.iter().any(|a| a == "--") {
             args.push("--".into());
         }
-        args.push(prompt.to_owned());
+        // pi reads an argument that starts with @ as a file.
+        let space = if prompt.starts_with('@') { " " } else { "" };
+        args.push(format!("{space}{prompt}"));
     }
     args
 }
@@ -171,9 +173,7 @@ fn resolve_program(program: &str, env: &BTreeMap<String, String>) -> Result<Stri
     std::env::split_paths(&search)
         .find_map(|dir| candidates(&dir.join(program)))
         .map(|p| p.to_string_lossy().into_owned())
-        .ok_or_else(|| {
-            format!("{program} is not on PATH; set piBin in the daemon settings or PI_BIN")
-        })
+        .ok_or_else(|| format!("{program} is not on PATH; set the pi program in /daemon"))
 }
 
 impl Daemon {
@@ -285,13 +285,29 @@ impl Daemon {
         Ok(info)
     }
 
-    /// Starts a new session once process `pid` exited.
+    /// Starts a new session once process `pid` gave its conversation up. A pi that hands its
+    /// terminal to another program keeps its process id, so that program reports it instead.
     async fn start_after(self: &Arc<Self>, session: &Arc<Session>, pid: u32) {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
-        while crate::sys::process_alive(pid) && std::time::Instant::now() < deadline {
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        }
-        if let Err(err) = self.start(session, true) {
+        let exited = async {
+            while crate::sys::process_alive(pid) {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        };
+        let given_up = async {
+            tokio::select! {
+                () = exited => {}
+                () = session.released.notified() => {}
+            }
+        };
+        let limit = std::time::Duration::from_secs(15);
+        let started = match tokio::time::timeout(limit, given_up).await {
+            Ok(()) => self.start(session, true),
+            Err(_) => {
+                let message = format!("pi (pid {pid}) still has this conversation open");
+                Err(RpcError::new(codes::BAD_STATE, message))
+            }
+        };
+        if let Err(err) = started {
             dlog!("session {}: {err}", session.id);
             let mut inner = session.lock();
             inner.info.state = State::Failed;
@@ -302,11 +318,12 @@ impl Daemon {
     }
 
     /// Starts pi again for an ended session, with the same conversation. `env` replaces the
-    /// environment, which a daemon restart forgets.
+    /// environment, which a daemon restart forgets. `prompt` continues the conversation.
     pub fn revive(
         self: &Arc<Self>,
         session: &Arc<Session>,
         env: Option<BTreeMap<String, String>>,
+        prompt: Option<String>,
     ) -> Result<SessionInfo, RpcError> {
         if self.shutdown.is_cancelled() {
             return Err(RpcError::new(codes::BAD_STATE, "the daemon is stopping"));
@@ -322,7 +339,7 @@ impl Daemon {
             if inner.env.is_empty() {
                 return Err(RpcError::new(
                     codes::BAD_STATE,
-                    "the daemon restarted since this session ran; revive it from a terminal",
+                    "the daemon restarted since this session ran; open it from a terminal",
                 ));
             }
             if inner.token.is_empty() {
@@ -334,6 +351,12 @@ impl Daemon {
                     format!("{} no longer exists", inner.info.cwd),
                 ));
             }
+            // An update may have moved the program that the session started with.
+            if !Path::new(&inner.info.program).is_file() {
+                inner.info.program =
+                    resolve_program("pi", &inner.env).map_err(RpcError::invalid_params)?;
+            }
+            inner.prompt = prompt;
         }
         self.start(session, false)?;
         self.updated(session);
@@ -346,7 +369,10 @@ impl Daemon {
     fn start(self: &Arc<Self>, session: &Arc<Session>, first: bool) -> Result<(), RpcError> {
         let (spec, kind) = {
             let mut inner = session.lock();
-            let prompt = if first { inner.prompt.take() } else { None };
+            let prompt = inner.prompt.take();
+            if let Some(prompt) = &prompt {
+                inner.info.status.last_prompt = Some(util::first_line(prompt, 200));
+            }
             let info = &inner.info;
             let mut env = inner.env.clone();
             env.insert("PI_DAEMON_SESSION".into(), info.id.clone());

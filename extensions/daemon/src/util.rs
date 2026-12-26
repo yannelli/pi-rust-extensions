@@ -173,6 +173,16 @@ pub fn tilde(path: &str) -> String {
     path.to_owned()
 }
 
+/// The absolute path without symlinks. Windows' `\\?\` prefix is removed, which many programs do
+/// not accept as a working directory.
+pub fn canonical(path: impl AsRef<Path>) -> std::io::Result<std::path::PathBuf> {
+    let path = std::fs::canonicalize(path)?;
+    Ok(match path.to_str().and_then(|p| p.strip_prefix(r"\\?\")) {
+        Some(plain) if !plain.starts_with("UNC") => plain.into(),
+        _ => path,
+    })
+}
+
 /// The last component of a path, for default session names.
 pub fn base_name(path: &str) -> String {
     Path::new(path)

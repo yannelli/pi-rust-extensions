@@ -1,5 +1,5 @@
 //! The `daemon` item of pi's status line: the session name in a daemon session; elsewhere, while
-//! a daemon runs, how many sessions run and how many want attention.
+//! a daemon runs, how many agents work or need input.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,8 @@ use pi_ext_sdk::Host;
 
 use crate::client::Client;
 use crate::config::Config;
-use crate::proto::{Attention, SessionInfo};
+use crate::proto::SessionInfo;
+use crate::view::{self, Group};
 
 const KEY: &str = "daemon";
 
@@ -15,26 +16,35 @@ fn config(host: &Host) -> Config {
     Config::load(&super::paths(host).config).0
 }
 
-/// `⧉ api-fix · ctrl+\ detaches` in a session the daemon runs.
+/// `⧉ api-fix · ← agents` in a session the daemon runs.
 pub async fn show_session(host: &Host, name: &str) {
     let config = config(host);
-    if !config.status_line || !host.has_ui() {
+    if !config.status_line {
         return;
     }
-    let key = crate::term::DetachKey::parse(&config.detach_key)
-        .map(|k| k.label())
-        .unwrap_or_else(|_| config.detach_key.clone());
-    let text = format!("⧉ {name} · {key} detaches");
+    let text = format!("⧉ {name}{}", hint(host, &config));
     let _ = host.set_status(KEY, Some(&text)).await;
+}
+
+/// ` · ← agents` while the key works.
+fn hint(host: &Host, config: &Config) -> &'static str {
+    let works = |init: pi_ext_sdk::InitParams| init.has_feature("shortcut.when");
+    if config.left_arrow && host.init().is_some_and(works) {
+        " · ← agents"
+    } else {
+        ""
+    }
 }
 
 /// Shows the daemon's sessions while one runs; does nothing when none does.
 pub async fn watch(host: Host) {
-    if !config(&host).status_line || !host.has_ui() {
+    let config = config(&host);
+    if !config.status_line {
         return;
     }
+    let hint = hint(&host, &config);
     let paths = super::paths(&host);
-    let Ok(client) = Client::connect(&paths, "pi-daemon-status").await else {
+    let Ok(client) = Client::connect(&paths, "status").await else {
         return;
     };
     let Ok(list) = client.list().await else {
@@ -47,7 +57,10 @@ pub async fn watch(host: Host) {
     };
     let mut shown = String::new();
     loop {
-        let text = summary(sessions.values());
+        let mut text = summary(sessions.values());
+        if !text.is_empty() {
+            text.push_str(hint);
+        }
         if text != shown {
             let _ = host
                 .set_status(KEY, (!text.is_empty()).then_some(text.as_str()))
@@ -73,20 +86,18 @@ pub async fn watch(host: Host) {
     let _ = host.set_status(KEY, None).await;
 }
 
-/// `⧉ 3 running · 1 needs you`, or nothing without running sessions.
+/// `⧉ 1 needs input · 2 working`, or nothing while no agent runs.
 fn summary<'a>(sessions: impl Iterator<Item = &'a SessionInfo>) -> String {
-    let (mut live, mut waiting) = (0, 0);
-    for session in sessions {
-        if session.state.is_live() {
-            live += 1;
-        }
-        if matches!(session.attention, Some(Attention::Input | Attention::Error)) {
-            waiting += 1;
-        }
-    }
-    match (live, waiting) {
-        (0, 0) => String::new(),
-        (live, 0) => format!("⧉ {live} running"),
-        (live, waiting) => format!("⧉ {live} running · {waiting} need you"),
+    let live: Vec<&SessionInfo> = sessions.filter(|s| s.state.is_live()).collect();
+    let counts = view::counts(live.iter().copied());
+    let busy: Vec<String> = counts
+        .iter()
+        .filter(|(group, _)| *group != Group::Completed)
+        .map(|(group, count)| format!("{count} {}", group.label().to_lowercase()))
+        .collect();
+    match (busy.is_empty(), live.len()) {
+        (_, 0) => String::new(),
+        (true, count) => format!("⧉ {count} idle"),
+        (false, _) => format!("⧉ {}", busy.join(" · ")),
     }
 }

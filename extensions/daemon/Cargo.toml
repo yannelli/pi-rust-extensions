@@ -1,6 +1,6 @@
 [package]
 name = "pi-ext-daemon"
-description = "Detachable pi sessions: a small daemon that keeps agents running across terminals, SSH drops, Paseo, and ACP editors"
+description = "Background agents for pi: a small daemon that keeps them running across terminals, SSH drops, Paseo, and ACP editors"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

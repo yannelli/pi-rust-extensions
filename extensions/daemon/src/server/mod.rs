@@ -14,7 +14,6 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use pi_ext_sdk::CancellationToken;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
 
@@ -58,12 +57,6 @@ pub struct Daemon {
     dirty: AtomicBool,
     pub token: String,
     idle_since: Mutex<Option<u64>>,
-}
-
-#[derive(Serialize, Deserialize, Default)]
-struct RegistryFile {
-    version: u32,
-    sessions: Vec<SessionInfo>,
 }
 
 /// `serve`: runs the daemon until it is told to stop or stays idle.
@@ -187,25 +180,10 @@ impl Daemon {
         if let Some(warning) = &warning {
             dlog!("config: {warning}");
         }
-        let registry: RegistryFile = std::fs::read(&options.paths.registry)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
         let now = now_ms();
-        let sessions = registry
-            .sessions
+        let sessions = crate::saved::read(&options.paths.registry)
             .into_iter()
-            .map(|mut info| {
-                if info.state.is_live() {
-                    info.state = State::Lost;
-                    info.ended_at = Some(now);
-                    info.exit_reason = Some("ended while no daemon ran".into());
-                }
-                info.clients.clear();
-                info.bridge = false;
-                info.pid = None;
-                Arc::new(Session::new(info, BTreeMap::new(), String::new()))
-            })
+            .map(|info| Arc::new(Session::new(info, BTreeMap::new(), String::new())))
             .collect();
         let (bus, _) = broadcast::channel(1024);
         Daemon {
@@ -261,7 +239,7 @@ impl Daemon {
         let mut sessions = self.sessions.lock().unwrap();
         let mut ended: Vec<(u64, String)> = sessions
             .iter()
-            .filter(|s| !s.is_live())
+            .filter(|s| !s.is_live() && !s.lock().info.pinned)
             .map(|s| {
                 let info = s.lock();
                 (
@@ -362,17 +340,8 @@ impl Daemon {
 
     pub fn persist(&self) {
         let sessions: Vec<SessionInfo> = self.sessions().iter().map(|s| s.info()).collect();
-        let file = RegistryFile {
-            version: 1,
-            sessions,
-        };
-        match serde_json::to_vec_pretty(&file) {
-            Ok(bytes) => {
-                if let Err(err) = crate::paths::write_private(&self.paths.registry, &bytes) {
-                    dlog!("cannot save {}: {err}", self.paths.registry.display());
-                }
-            }
-            Err(err) => dlog!("cannot encode the registry: {err}"),
+        if let Err(err) = crate::saved::write(&self.paths.registry, sessions) {
+            dlog!("cannot save {}: {err}", self.paths.registry.display());
         }
     }
 
@@ -404,6 +373,7 @@ impl Daemon {
                             .as_ref()
                             .is_some_and(|live| live.clients.is_empty())
                             && inner.info.state == State::Idle
+                            && !inner.info.pinned
                             && now.saturating_sub(inner.info.last_activity_at) > limit
                     };
                     if idle {
@@ -432,7 +402,6 @@ impl Daemon {
         }
     }
 
-    /// Asks pi to exit, then kills it when it does not within 8 seconds.
     /// Stops a transient session once no client is attached and pi is not working.
     pub fn stop_if_left(self: &Arc<Self>, session: &Arc<Session>) {
         let left = {
@@ -453,6 +422,7 @@ impl Daemon {
         }
     }
 
+    /// Asks pi to exit, then kills it when it does not within 8 seconds.
     pub async fn stop(&self, session: &Arc<Session>, kind: StopKind) -> SessionInfo {
         // Registered before the check, so an exit between the two still wakes this.
         let ended = session.ended.notified();
@@ -509,8 +479,8 @@ impl Daemon {
             info.exit_reason = Some(match stopping {
                 Some(StopKind::User) => "stopped".into(),
                 Some(StopKind::Kill) => "killed".into(),
-                Some(StopKind::Idle) => "stopped while idle; revive to continue".into(),
-                Some(StopKind::Shutdown) => "stopped with the daemon; revive to continue".into(),
+                Some(StopKind::Idle) => "stopped while idle".into(),
+                Some(StopKind::Shutdown) => "stopped with the daemon".into(),
                 Some(StopKind::Left) => "stopped after its connection closed".into(),
                 None => exit.describe(),
             });
@@ -575,7 +545,7 @@ impl Daemon {
             if session.is_live() || daemon.shutdown.is_cancelled() {
                 return;
             }
-            match daemon.revive(&session, None) {
+            match daemon.revive(&session, None, None) {
                 Ok(_) => {
                     session.lock().info.restarts += 1;
                     daemon.updated(&session);

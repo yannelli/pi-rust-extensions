@@ -1,4 +1,4 @@
-//! The settings page: each setting of `daemon.json` with its kind and help.
+//! Each setting of `daemon.json` with its kind and help.
 
 use serde_json::Value;
 
@@ -28,19 +28,19 @@ pub const FIELDS: &[Setting] = &[
         key: "launcher",
         label: "Launcher",
         kind: Kind::Choice(&["auto", "systemd", "detach"]),
-        help: "How a client starts the daemon. auto: the login service, else systemd-run with linger, else a detached process.",
+        help: "How the daemon starts. auto: the login service, else systemd-run with linger, else a detached process.",
     },
     Setting {
         key: "idleExitMinutes",
         label: "Exit when idle (min)",
         kind: Kind::Number,
-        help: "An automatically started daemon exits after this many minutes without sessions or clients. 0 keeps it running.",
+        help: "The daemon exits after this many minutes without agents. 0 keeps it running.",
     },
     Setting {
         key: "idleStopMinutes",
-        label: "Stop idle sessions (min)",
+        label: "Stop idle agents (min)",
         kind: Kind::Number,
-        help: "Stops a session that is idle and has no terminal attached for this long. It can be revived with its conversation. 0 never.",
+        help: "Stops an agent that is idle and open in no terminal for this long. Opening it continues the conversation. Pinned agents stay. 0 never.",
     },
     Setting {
         key: "restart",
@@ -52,25 +52,31 @@ pub const FIELDS: &[Setting] = &[
         key: "detachKey",
         label: "Detach key",
         kind: Kind::Text,
-        help: "The key that detaches an attached terminal: ctrl+ and a letter or one of \\ ] ^ _ (not c, d, h, i, j, m).",
+        help: "The key that leaves an open agent running, besides ctrl+z on Linux and macOS: ctrl+ and a letter or one of \\ ] ^ _ (not c, d, h, i, j, m).",
+    },
+    Setting {
+        key: "leftArrow",
+        label: "← shows agents",
+        kind: Kind::Bool,
+        help: "The left arrow key on an empty prompt in pi opens the agents view. Applies to pi processes that start after the change.",
     },
     Setting {
         key: "sizePolicy",
         label: "Terminal size",
         kind: Kind::Choice(&["latest", "smallest"]),
-        help: "With several terminals attached: latest follows the one typed in last, smallest fits all of them.",
+        help: "With an agent open in several terminals: latest follows the one typed in last, smallest fits all of them.",
     },
     Setting {
         key: "notify.inPi",
         label: "Notices in pi",
         kind: Kind::Bool,
-        help: "Shows a notice in the attached pi sessions when another session finishes, asks, or fails.",
+        help: "Shows a notice in open agents when another agent finishes, asks, or fails.",
     },
     Setting {
         key: "notify.terminal",
         label: "Terminal alerts",
         kind: Kind::Choice(&["auto", "osc", "bell", "off"]),
-        help: "Alerts in attached terminals: auto sends OSC 9 to terminals that show it (iTerm2, WezTerm, Ghostty, kitty, Windows Terminal).",
+        help: "Alerts in terminals with an open agent: auto sends OSC 9 to terminals that show it (iTerm2, WezTerm, Ghostty, kitty, Windows Terminal).",
     },
     Setting {
         key: "notify.desktop",
@@ -82,25 +88,25 @@ pub const FIELDS: &[Setting] = &[
         key: "statusLine",
         label: "Status in pi",
         kind: Kind::Bool,
-        help: "Shows the daemon item in pi's status line: the session name, or the running sessions.",
+        help: "Shows the background agents in pi's status line.",
     },
     Setting {
         key: "keepEnded",
-        label: "Ended sessions kept",
+        label: "Ended agents kept",
         kind: Kind::Number,
-        help: "How many ended sessions the list keeps for revive.",
+        help: "How many ended agents the list keeps.",
     },
     Setting {
         key: "piBin",
         label: "pi program",
         kind: Kind::Text,
-        help: "The pi for new sessions. Empty: $PI_BIN, the pi that runs this extension, or pi on PATH.",
+        help: "The pi for new agents. Empty: $PI_BIN, the pi that runs this extension, or pi on PATH.",
     },
     Setting {
         key: "defaultArgs",
         label: "Default pi arguments",
         kind: Kind::List,
-        help: "Arguments for every new session, such as --model anthropic/claude-sonnet-5.",
+        help: "Arguments for every new agent, such as --model anthropic/claude-sonnet-5-6.",
     },
     Setting {
         key: "worktreeDir",
@@ -197,5 +203,5 @@ pub fn split_words(text: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "settings_tests.rs"]
+#[path = "fields_tests.rs"]
 mod tests;

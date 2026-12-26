@@ -1,20 +1,18 @@
-//! Daemon commands: serve, status, doctor, start, shutdown, restart, events, config, install,
-//! uninstall, link.
+//! `pi daemon` and its commands.
 
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::process::ExitCode;
 use std::time::Duration;
 
 use pi_ext_sdk::style::Color;
 use serde_json::{Value, json};
 
-use super::{Args, Outcome, Paint, prog, session_env};
-use crate::client::Client;
+use super::{Args, Outcome, Paint, daemon_hint, service_pi, started_by_pi};
 use crate::config::Config;
+use crate::control::{self, running};
 use crate::launcher::{self, ServiceState};
 use crate::paths::Paths;
 use crate::util;
-
-const CLIENT: &str = "pi-daemon-cli";
 
 pub fn serve(mut args: Args) -> ExitCode {
     let launched_by = match args.value(&["--launched-by"]) {
@@ -51,25 +49,17 @@ pub fn serve(mut args: Args) -> ExitCode {
     })
 }
 
-async fn running(paths: &Paths) -> Result<Option<Client>, String> {
-    match Client::connect(paths, CLIENT).await {
-        Ok(client) => Ok(Some(client)),
-        Err(err) if crate::ipc::not_running(&err) => Ok(None),
-        Err(err) => Err(format!("cannot reach the daemon: {err}")),
-    }
-}
-
 pub async fn status(paths: &Paths, mut args: Args) -> Outcome {
     let json = args.flag(&["--json"]);
     args.positionals()?;
     let paint = Paint::stdout();
     let Some(client) = running(paths).await? else {
         if json {
-            println!("{}", json!({ "running": false }));
+            say!("{}", json!({ "running": false }));
         } else {
             let (config, _) = Config::load(&paths.config);
-            println!(
-                "No daemon is running. The next session starts one ({}).",
+            say!(
+                "The daemon is not running. The next agent starts it ({}).",
                 launcher::method(paths, &config).label()
             );
         }
@@ -79,7 +69,7 @@ pub async fn status(paths: &Paths, mut args: Args) -> Outcome {
     if json {
         let mut value = serde_json::to_value(&info).unwrap_or_default();
         value["running"] = json!(true);
-        println!(
+        say!(
             "{}",
             serde_json::to_string_pretty(&value).unwrap_or_default()
         );
@@ -87,7 +77,7 @@ pub async fn status(paths: &Paths, mut args: Args) -> Outcome {
     }
     let up = util::fmt_duration(util::now_ms().saturating_sub(info.started_at));
     let memory = info.memory_bytes.map(util::fmt_bytes).unwrap_or_default();
-    println!(
+    say!(
         "{} {} · up {up} · pid {}{}",
         paint.bold("pi daemon"),
         info.version,
@@ -98,11 +88,11 @@ pub async fn status(paths: &Paths, mut args: Args) -> Outcome {
             format!(" · {memory}")
         }
     );
-    let row = |key: &str, value: String| println!("  {}  {value}", paint.dim(&format!("{key:<9}")));
+    let row = |key: &str, value: String| say!("  {}  {value}", paint.dim(&format!("{key:<9}")));
     // `clients` counts this connection too.
     let others = info.clients.saturating_sub(1);
     row(
-        "sessions",
+        "agents",
         format!(
             "{} ({} running) · {others} other clients",
             info.sessions, info.live
@@ -123,19 +113,19 @@ pub async fn status(paths: &Paths, mut args: Args) -> Outcome {
     if info.idle_exit_minutes > 0 && info.launched_by != "service" {
         row(
             "idle exit",
-            format!("after {} min without sessions", info.idle_exit_minutes),
+            format!("after {} min without agents", info.idle_exit_minutes),
         );
     }
     if let Some(warning) = info.config_warning {
-        println!("  {} {warning}", paint.fg(Color::Yellow, "warning"));
+        say!("  {} {warning}", paint.fg(Color::Yellow, "warning"));
     }
     if info.version != crate::VERSION {
-        println!(
-            "  {} the daemon runs {}, this command {}; `{} restart` updates it",
+        say!(
+            "  {} the daemon runs {}, this command {}; `{}` updates it",
             paint.fg(Color::Yellow, "note"),
             info.version,
             crate::VERSION,
-            prog()
+            daemon_hint("restart")
         );
     }
     Ok(ExitCode::SUCCESS)
@@ -155,9 +145,9 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
             }
         };
         if detail.is_empty() {
-            println!("{mark} {title}");
+            say!("{mark} {title}");
         } else {
-            println!("{mark} {title}\n    {}", paint.dim(&detail));
+            say!("{mark} {title}\n    {}", paint.dim(&detail));
         }
     };
 
@@ -184,7 +174,10 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
                         info.version,
                         crate::VERSION
                     ),
-                    format!("`{} restart` moves the sessions to the new version", prog()),
+                    format!(
+                        "`{}` moves the agents to the new version",
+                        daemon_hint("restart")
+                    ),
                 );
             }
             let sessions = client.list().await.map_err(|err| err.to_string())?;
@@ -200,7 +193,7 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
             if !silent.is_empty() {
                 check(
                     1,
-                    &format!("{} running session(s) report no status", silent.len()),
+                    &format!("{} running agent(s) report no status", silent.len()),
                     format!(
                         "{}: enable the daemon extension in pi for status, prompts, and notices",
                         silent.join(", ")
@@ -210,9 +203,9 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
         }
         Ok(None) => check(
             0,
-            "no daemon runs now",
+            "the daemon is not running",
             format!(
-                "the next session starts one ({})",
+                "the next agent starts it ({})",
                 launcher::method(paths, &config).label()
             ),
         ),
@@ -257,23 +250,30 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
         let linger = launcher::linger_enabled();
         let kill = launcher::kill_user_processes();
         match (linger, kill, method) {
-            (Some(true), _, _) => check(0, "linger is on: sessions survive logout", String::new()),
+            (Some(true), _, _) => check(0, "linger is on: agents survive logout", String::new()),
             (Some(false), Some(true), _) => check(
                 2,
-                "logind ends all your processes at logout, sessions included",
+                "logind ends all your processes at logout, agents included",
                 "run `loginctl enable-linger` to keep agents running after you log out".into(),
             ),
             (Some(false), _, launcher::Method::Detach) => check(
                 0,
-                "sessions survive SSH drops and terminal closes",
-                "they end at reboot; `loginctl enable-linger` and `install` start the daemon at boot".into(),
+                "agents survive SSH drops and terminal closes",
+                format!(
+                    "they end at reboot; `loginctl enable-linger` and `{}` start the daemon at boot",
+                    daemon_hint("install")
+                ),
             ),
             (Some(false), _, _) => check(
                 1,
                 "linger is off: systemd stops the daemon at your last logout",
                 "run `loginctl enable-linger`, or set \"launcher\": \"detach\"".into(),
             ),
-            (None, _, _) => check(0, "no systemd: the daemon runs as a detached process", String::new()),
+            (None, _, _) => check(
+                0,
+                "no systemd: the daemon runs as a detached process",
+                String::new(),
+            ),
         }
     }
     match service {
@@ -281,29 +281,18 @@ pub async fn doctor(paths: &Paths, mut args: Args) -> Outcome {
         ServiceState::NotInstalled => check(
             0,
             &format!("the daemon starts on demand ({})", method.label()),
-            format!("`{} install` starts it at login", prog()),
+            format!("`{}` starts it at login", daemon_hint("install")),
         ),
     }
 
-    let command = if cfg!(windows) {
-        "pi-daemon.cmd"
+    if started_by_pi() {
+        check(0, "`pi agents` and `pi daemon` work", String::new());
     } else {
-        "pi-daemon"
-    };
-    match launcher::find_on_path(command) {
-        Some(path) => check(
-            0,
-            &format!(
-                "`pi-daemon` command: {}",
-                util::tilde(&path.to_string_lossy())
-            ),
-            String::new(),
-        ),
-        None => check(
+        check(
             1,
-            "no `pi-daemon` command on PATH",
-            format!("`{} link` adds it", prog()),
-        ),
+            "this command was not started by pi",
+            "`pi agents` needs a pi that runs extension commands; `pi update` gets it".into(),
+        );
     }
 
     #[cfg(unix)]
@@ -335,51 +324,31 @@ pub async fn start(paths: &Paths, mut args: Args) -> Outcome {
     let detach = args.flag(&["--detach"]);
     args.positionals()?;
     if running(paths).await?.is_some() {
-        println!("The daemon already runs.");
+        say!("The daemon already runs.");
         return Ok(ExitCode::SUCCESS);
     }
     if detach {
         launcher::start_detached(paths).map_err(|err| err.to_string())?;
     }
-    let client = Client::connect_or_start(paths, CLIENT)
-        .await
-        .map_err(|err| err.to_string())?;
-    println!(
+    let client = control::connect_or_start(paths).await?;
+    say!(
         "pi daemon {} started (pid {}).",
-        client.daemon.version, client.daemon.pid
+        client.daemon.version,
+        client.daemon.pid
     );
     Ok(ExitCode::SUCCESS)
 }
 
-/// Asks the daemon to stop and waits until it did.
-async fn stop_daemon(paths: &Paths, client: Client) -> Result<usize, String> {
-    let reply = client
-        .call_value(crate::proto::methods::DAEMON_SHUTDOWN, json!({}))
-        .await
-        .map_err(|err| err.message)?;
-    client.closed().await;
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
-    while running(paths).await?.is_some() {
-        if std::time::Instant::now() > deadline {
-            return Err("the daemon did not stop within 30 seconds".into());
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    Ok(reply["stopping"].as_u64().unwrap_or(0) as usize)
-}
-
-pub async fn shutdown(paths: &Paths, mut args: Args) -> Outcome {
+pub async fn stop(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
     let Some(client) = running(paths).await? else {
-        println!("No daemon is running.");
+        say!("The daemon is not running.");
         return Ok(ExitCode::SUCCESS);
     };
-    let stopped = stop_daemon(paths, client).await?;
-    match stopped {
-        0 => println!("The daemon stopped."),
-        n => println!(
-            "The daemon stopped with {n} session(s); `{} revive SESSION` continues one.",
-            prog()
+    match control::stop(paths, client).await? {
+        0 => say!("The daemon stopped."),
+        n => say!(
+            "The daemon stopped with {n} running agent(s). Opening an agent continues its conversation."
         ),
     }
     Ok(ExitCode::SUCCESS)
@@ -387,46 +356,65 @@ pub async fn shutdown(paths: &Paths, mut args: Args) -> Outcome {
 
 pub async fn restart(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
-    let mut live = Vec::new();
-    if let Some(client) = running(paths).await? {
-        live = client
-            .list()
-            .await
-            .map_err(|err| err.to_string())?
-            .into_iter()
-            .filter(|s| s.state.is_live() && !s.transient)
-            .map(|s| s.id)
-            .collect::<Vec<_>>();
-        stop_daemon(paths, client).await?;
+    let done = control::restart(paths).await?;
+    for problem in &done.problems {
+        eprintln!("{problem}");
     }
-    let client = Client::connect_or_start(paths, CLIENT)
-        .await
-        .map_err(|err| err.to_string())?;
-    let env = session_env();
-    let mut revived = 0;
-    for id in &live {
-        match client.revive(id, &env).await {
-            Ok(_) => revived += 1,
-            Err(err) => eprintln!("{id}: {}", err.message),
-        }
-    }
-    println!(
-        "pi daemon {} runs (pid {}); revived {revived} of {} session(s).",
-        client.daemon.version,
-        client.daemon.pid,
-        live.len()
+    say!(
+        "pi daemon {} runs (pid {}); {} of {} agent(s) run again.",
+        done.client.daemon.version,
+        done.client.daemon.pid,
+        done.again,
+        done.before
     );
     Ok(ExitCode::SUCCESS)
 }
 
+/// The end of the daemon's log; `-f` follows it.
+pub async fn logs(paths: &Paths, mut args: Args) -> Outcome {
+    let follow = args.flag(&["-f", "--follow"]);
+    let count = args.number(&["-n"])?.unwrap_or(50) as usize;
+    args.positionals()?;
+    let text = std::fs::read(&paths.log).unwrap_or_default();
+    let mut at = text.len() as u64;
+    let text = String::from_utf8_lossy(&text);
+    let lines: Vec<&str> = text.lines().collect();
+    for line in &lines[lines.len().saturating_sub(count)..] {
+        say!("{line}");
+    }
+    if !follow {
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut stdout = std::io::stdout();
+    loop {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let Ok(mut file) = std::fs::File::open(&paths.log) else {
+            continue;
+        };
+        // A shorter file is a new log after a rotation.
+        if file.metadata().is_ok_and(|meta| meta.len() < at) {
+            at = 0;
+        }
+        let mut more = Vec::new();
+        file.seek(SeekFrom::Start(at))
+            .map_err(|err| err.to_string())?;
+        file.read_to_end(&mut more).map_err(|err| err.to_string())?;
+        at += more.len() as u64;
+        if stdout
+            .write_all(&more)
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
+}
+
 pub async fn events(paths: &Paths, mut args: Args) -> Outcome {
     let topics = args.positionals()?;
-    let client = Client::connect_or_start(paths, CLIENT)
-        .await
-        .map_err(|err| err.to_string())?;
+    let client = control::connect_or_start(paths).await?;
     let topics: Vec<&str> = topics.iter().map(String::as_str).collect();
     let mut events = client.subscribe(&topics).await.map_err(|err| err.message)?;
-    use std::io::Write;
     let mut stdout = std::io::stdout();
     while let Some(event) = events.recv().await {
         let line = serde_json::to_string(&event).unwrap_or_default();
@@ -463,19 +451,19 @@ pub async fn config(paths: &Paths, mut args: Args) -> Outcome {
             if let Some(warning) = warning {
                 eprintln!("warning: {warning}");
             }
-            println!(
+            say!(
                 "{}",
                 serde_json::to_string_pretty(&config).unwrap_or_default()
             );
         }
-        ["path"] => println!("{}", paths.config.display()),
+        ["path"] => say!("{}", paths.config.display()),
         ["get", key] => {
             let (config, _) = Config::load(&paths.config);
             let value = serde_json::to_value(&config).unwrap_or_default();
             let pointer = format!("/{}", key.replace('.', "/"));
             match value.pointer(&pointer) {
-                Some(Value::String(text)) => println!("{text}"),
-                Some(other) => println!("{other}"),
+                Some(Value::String(text)) => say!("{text}"),
+                Some(other) => say!("{other}"),
                 None => return Err(format!("no setting {key}")),
             }
         }
@@ -486,7 +474,7 @@ pub async fn config(paths: &Paths, mut args: Args) -> Outcome {
             if let Some(warning) = reload(paths).await {
                 eprintln!("warning: {warning}");
             }
-            println!("{key} = {value}");
+            say!("{key} = {value}");
         }
         ["unset", key] => {
             let mut root = crate::config::read_value(&paths.config)?;
@@ -530,35 +518,14 @@ pub async fn config(paths: &Paths, mut args: Args) -> Outcome {
 
 pub fn install(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
-    let done = launcher::install(paths).map_err(|err| err.to_string())?;
-    println!("{done}");
+    let done = launcher::install(paths, service_pi().as_deref()).map_err(|err| err.to_string())?;
+    say!("{done}");
     Ok(ExitCode::SUCCESS)
 }
 
 pub fn uninstall(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
     let done = launcher::uninstall(paths).map_err(|err| err.to_string())?;
-    println!("{done}");
-    Ok(ExitCode::SUCCESS)
-}
-
-pub fn link(paths: &Paths, mut args: Args) -> Outcome {
-    let dir = args.value(&["--dir"])?.map(std::path::PathBuf::from);
-    let name = args
-        .value(&["--name"])?
-        .unwrap_or_else(|| "pi-daemon".into());
-    args.positionals()?;
-    if name.is_empty() || name.contains(['/', '\\']) {
-        return Err("--name is a file name".into());
-    }
-    let (path, on_path) = launcher::link(paths, dir, &name).map_err(|err| err.to_string())?;
-    println!("Wrote {}.", util::tilde(&path.to_string_lossy()));
-    if !on_path {
-        let dir = path
-            .parent()
-            .map(|d| d.display().to_string())
-            .unwrap_or_default();
-        println!("Add {dir} to PATH to run `{name}`.");
-    }
+    say!("{done}");
     Ok(ExitCode::SUCCESS)
 }

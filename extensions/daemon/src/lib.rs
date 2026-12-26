@@ -4,7 +4,7 @@
 //! attach and detach over a private local socket, so an agent keeps working when a terminal
 //! closes or an SSH connection drops. Inside each pi that the daemon runs, this same extension
 //! reports structured status to the daemon and takes remote prompts. Outside the daemon it adds
-//! the `/daemon` browser and registers no events.
+//! the agents view and the `/daemon` settings, and registers no events.
 //!
 //! [`client`] and [`proto`] are the public API for other extensions and tools.
 
@@ -13,6 +13,7 @@ mod bridge;
 pub(crate) mod cli;
 pub mod client;
 mod config;
+mod control;
 mod ipc;
 mod launcher;
 mod paths;
@@ -20,6 +21,7 @@ mod peer;
 pub mod proto;
 mod proxy;
 mod pty;
+mod saved;
 mod server;
 mod sys;
 mod term;
@@ -39,7 +41,7 @@ pub const NAME: &str = "daemon";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// `pi-rust-ext daemon [command]`. Without a command it serves the extension protocol when pi
-/// starts it (stdin is a pipe), and opens the session browser in a terminal.
+/// starts it (stdin is a pipe), and opens the agents view in a terminal.
 pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(2).collect();
     if args.is_empty() && !term::stdin_is_terminal() {

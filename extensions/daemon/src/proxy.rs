@@ -1,8 +1,8 @@
-//! `run`: pi in RPC or ACP mode, run by the daemon, on this process's stdin and stdout. Paseo
-//! or an editor starts it in place of `pi --mode rpc|acp`, and pi keeps working when that
-//! connection drops. With a name, the next `run` of the name reconnects to the same pi; without
-//! one, a `run` with `--session` or `--session-id` reconnects to the pi that runs that
-//! conversation, as when Paseo stops pi and resumes its session.
+//! `pi --mode rpc|acp --daemon[=NAME]`: pi in RPC or ACP mode, run by the daemon, on this
+//! process's stdin and stdout. Paseo or an editor starts it in place of `pi --mode rpc|acp`, and pi
+//! keeps working when that connection drops. With a name, the next start with that name reconnects
+//! to the same pi; without one, a start with `--session` or `--session-id` reconnects to the pi
+//! that runs that conversation, as when Paseo stops pi and resumes its session.
 //!
 //! Output that pi writes while no connection is attached is dropped: replayed responses could
 //! answer a new client's requests with the same ids. A client that reconnects asks pi for the
@@ -13,29 +13,42 @@ use std::process::ExitCode;
 
 use tokio::sync::mpsc;
 
-use crate::cli::{Args, Outcome, prog, session_env};
+use crate::cli::{Args, Outcome, pi_program, session_env};
 use crate::client::{self, Client};
+use crate::config::Config;
 use crate::paths::Paths;
 use crate::proto::{AttachRequest, Control, CreateRequest, Kind, SessionInfo, frame};
 
-const CLIENT: &str = "run";
+const CLIENT: &str = "proxy";
 const CHUNK: usize = 64 * 1024;
 
+/// pi gives `--daemon[=NAME]`, its options, and the messages after `--`.
 pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
     let name = args
-        .value(&["--daemon-name"])?
+        .optional_value("--daemon")
+        .flatten()
         .or_else(|| std::env::var("PI_DAEMON_NAME").ok())
         .filter(|name| !name.trim().is_empty());
-    let mut pi_args = args.take_all();
+    let mut pi_args = args.options();
     let kind = take_mode(&mut pi_args)?;
+    let messages = args.rest();
+    if !messages.is_empty() {
+        pi_args.push("--".into());
+        pi_args.extend(messages);
+    }
     let client = Client::connect_or_start(paths, CLIENT)
         .await
         .map_err(|err| format!("cannot reach the daemon: {err}"))?;
+    let program = pi_program(&Config::load(&paths.config).0);
+    let new = |name| create(&client, name, kind, pi_args.clone(), program.clone());
     let info = match name {
-        Some(name) => reconnect_or_create(&client, name, kind, pi_args).await?,
+        Some(name) => match reconnect(&client, &name, kind).await? {
+            Some(info) => info,
+            None => new(Some(name)).await?,
+        },
         None => match same_conversation(&client, kind, &pi_args).await? {
             Some(info) => info,
-            None => create(&client, None, kind, pi_args).await?,
+            None => new(None).await?,
         },
     };
     drop(client);
@@ -45,10 +58,8 @@ pub async fn run(paths: &Paths, mut args: Args) -> Outcome {
 /// The session kind from pi's `--mode`, which the daemon passes to pi itself.
 fn take_mode(args: &mut Vec<String>) -> Result<Kind, String> {
     let needs = || {
-        format!(
-            "run needs --mode rpc or --mode acp; `{} new` runs pi's terminal interface",
-            prog()
-        )
+        "--daemon needs --mode rpc or --mode acp; --bg \"TASK\" starts a background agent"
+            .to_owned()
     };
     let mut end = args.iter().position(|a| a == "--").unwrap_or(args.len());
     let mut kind = None;
@@ -73,31 +84,24 @@ fn take_mode(args: &mut Vec<String>) -> Result<Kind, String> {
     kind.ok_or_else(needs)
 }
 
-/// The live session of this name, revived when it ended, or a new one.
-async fn reconnect_or_create(
-    client: &Client,
-    name: String,
-    kind: Kind,
-    args: Vec<String>,
-) -> Result<SessionInfo, String> {
+/// The session of this name, started again when it ended; `None` when there is none.
+async fn reconnect(client: &Client, name: &str, kind: Kind) -> Result<Option<SessionInfo>, String> {
     let sessions = client.list().await.map_err(|err| err.to_string())?;
     let Some(found) = sessions.into_iter().find(|s| s.name == name) else {
-        return create(client, Some(name), kind, args).await;
+        return Ok(None);
     };
     if found.kind != kind {
         return Err(format!(
-            "{name} runs pi in {} mode, not {}; choose another --daemon-name",
+            "{name} runs pi in {} mode, not {}; choose another --daemon=NAME",
             mode_name(found.kind),
             mode_name(kind)
         ));
     }
     if found.state.is_live() {
-        return Ok(found);
+        return Ok(Some(found));
     }
-    client
-        .revive(&found.id, &session_env())
-        .await
-        .map_err(|err| err.message)
+    let revived = client.revive(&found.id, &session_env()).await;
+    revived.map(Some).map_err(|err| err.message)
 }
 
 /// A live session of `kind` that runs the conversation that `--session` or `--session-id` in
@@ -154,12 +158,14 @@ async fn create(
     name: Option<String>,
     kind: Kind,
     args: Vec<String>,
+    program: Option<String>,
 ) -> Result<SessionInfo, String> {
     let cwd = std::env::current_dir().map_err(|err| err.to_string())?;
     let request = CreateRequest {
         cwd: cwd.to_string_lossy().into_owned(),
         transient: name.is_none(),
         name,
+        program,
         args,
         env: session_env(),
         kind,
@@ -243,7 +249,7 @@ async fn pipe(paths: &Paths, info: &SessionInfo) -> Outcome {
 fn stdin_chunks() -> std::io::Result<mpsc::Receiver<Vec<u8>>> {
     let (tx, rx) = mpsc::channel(16);
     std::thread::Builder::new()
-        .name("run-stdin".into())
+        .name("proxy-stdin".into())
         .spawn(move || {
             let mut stdin = std::io::stdin().lock();
             let mut buf = vec![0u8; CHUNK];
@@ -271,7 +277,7 @@ fn stdin_chunks() -> std::io::Result<mpsc::Receiver<Vec<u8>>> {
 fn stdout_writer() -> std::io::Result<(mpsc::Sender<Vec<u8>>, std::thread::JoinHandle<()>)> {
     let (tx, mut rx) = mpsc::channel::<Vec<u8>>(16);
     let handle = std::thread::Builder::new()
-        .name("run-stdout".into())
+        .name("proxy-stdout".into())
         .spawn(move || {
             let mut stdout = std::io::stdout().lock();
             while let Some(bytes) = rx.blocking_recv() {

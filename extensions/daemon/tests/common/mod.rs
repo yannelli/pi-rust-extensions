@@ -96,8 +96,13 @@ impl Daemon {
         self.command(args).output().unwrap()
     }
 
+    /// Runs `agents` with `args` and fails the test when it fails.
+    pub fn agents(&self, args: &[&str]) -> String {
+        self.ok(&[&["agents"], args].concat())
+    }
+
     pub fn sessions(&self) -> Vec<Value> {
-        serde_json::from_str(&self.ok(&["ls", "--json"])).unwrap()
+        serde_json::from_str(&self.agents(&["--json"])).unwrap()
     }
 
     pub fn session(&self, name: &str) -> Option<Value> {
@@ -143,10 +148,10 @@ impl Daemon {
         }
     }
 
-    /// A `run` process with piped stdin and stdout.
-    pub fn spawn_run(&self, args: &[&str]) -> Pipe {
+    /// `pi <args> --daemon`, as pi starts it, with piped stdin and stdout.
+    pub fn spawn_proxy(&self, args: &[&str]) -> Pipe {
         let mut child = self
-            .command(&[&["run"], args].concat())
+            .command(&[&["agents", "proxy"], args, &["--"]].concat())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -164,11 +169,11 @@ impl Daemon {
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        let _ = self.run(&["shutdown"]);
+        let _ = self.run(&["stop"]);
     }
 }
 
-/// A `run` process.
+/// A process of the extension with piped output.
 pub struct Pipe {
     pub child: Child,
     pub stdin: Option<ChildStdin>,
@@ -200,7 +205,7 @@ impl Pipe {
             if let Some(status) = self.child.try_wait().unwrap() {
                 break status;
             }
-            assert!(Instant::now() < deadline, "run did not exit");
+            assert!(Instant::now() < deadline, "the process did not exit");
             std::thread::sleep(Duration::from_millis(20));
         };
         let mut stderr = String::new();

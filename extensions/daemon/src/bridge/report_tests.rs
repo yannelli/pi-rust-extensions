@@ -141,4 +141,11 @@ fn tool_lines_name_the_main_argument() {
     );
     assert_eq!(tool_line("todo", &json!({"action": "list"})), "todo");
     assert_eq!(tool_line("grep", &json!({"pattern": ""})), "grep");
+    assert_eq!(
+        tool_line(
+            "ask_user_question",
+            &json!({"questions": [{"question": "Which database?"}]})
+        ),
+        "Which database?"
+    );
 }

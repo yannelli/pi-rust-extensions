@@ -22,7 +22,7 @@ pub struct Config {
     /// Minutes without sessions or clients before an automatically started daemon exits; 0 never.
     pub idle_exit_minutes: u64,
     /// Minutes an idle session without clients keeps running before the daemon stops it; 0 never.
-    /// A stopped session can be revived with its conversation.
+    /// `respawn` starts a stopped session again with its conversation.
     pub idle_stop_minutes: u64,
     /// Ended sessions kept in the list.
     pub keep_ended: usize,
@@ -34,6 +34,8 @@ pub struct Config {
     pub worktree_dir: Option<String>,
     /// Shows the daemon item in pi's status line.
     pub status_line: bool,
+    /// The left arrow key on an empty prompt opens the agents view.
+    pub left_arrow: bool,
 }
 
 impl Default for Config {
@@ -52,6 +54,7 @@ impl Default for Config {
             hooks: Vec::new(),
             worktree_dir: None,
             status_line: true,
+            left_arrow: true,
         }
     }
 }

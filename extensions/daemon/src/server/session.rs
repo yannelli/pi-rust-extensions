@@ -73,7 +73,7 @@ pub struct Inner {
     pub env: BTreeMap<String, String>,
     /// `PI_DAEMON_SESSION_TOKEN`, which the bridge presents.
     pub token: String,
-    /// The first prompt, given to pi at its first start only.
+    /// The first message of the next start.
     pub prompt: Option<String>,
     pub bridge: Option<Peer>,
     /// The connection id of `bridge`, so a closing older bridge does not unset a newer one.
@@ -88,6 +88,8 @@ pub struct Session {
     inner: Mutex<Inner>,
     /// Notified when pi exits.
     pub ended: Notify,
+    /// Notified when the pi of `waitPid` gave the conversation up.
+    pub released: Notify,
     next_client: std::sync::atomic::AtomicU64,
     generation: std::sync::atomic::AtomicU64,
 }
@@ -129,6 +131,7 @@ impl Session {
                 restart_times: Vec::new(),
             }),
             ended: Notify::new(),
+            released: Notify::new(),
             next_client: std::sync::atomic::AtomicU64::new(1),
             generation: std::sync::atomic::AtomicU64::new(0),
         }
@@ -429,6 +432,16 @@ impl Session {
             }
         }
         sent
+    }
+
+    /// Asks the terminal that was used last to show the agents view. False when none is attached.
+    pub fn show_agents(&self) -> bool {
+        let inner = self.lock();
+        let clients = inner.live.iter().filter(|live| live.pty);
+        let newest = clients
+            .flat_map(|live| &live.clients)
+            .max_by_key(|slot| slot.active_at);
+        newest.is_some_and(|slot| slot.tx.try_send(Out::Control(Control::Agents)).is_ok())
     }
 
     /// Merges a bridge report. Returns an attention event the report raised.

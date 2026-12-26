@@ -73,7 +73,7 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
             }
             let request: Revive = parse(params)?;
             let session = daemon.find(&request.id)?;
-            to_value(daemon.revive(&session, Some(request.env))?)
+            to_value(daemon.revive(&session, Some(request.env), None)?)
         }
         m::STOP | m::KILL => {
             let session = target(ctx, &params)?;
@@ -205,6 +205,21 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
             daemon.updated(&session);
             Ok(json!({}))
         }
+        m::PIN => {
+            let session = target(ctx, &params)?;
+            let pinned = params.get("pinned").and_then(Value::as_bool);
+            session.lock().info.pinned = pinned.unwrap_or(true);
+            daemon.updated(&session);
+            to_value(session.info())
+        }
+        m::RELEASED => {
+            target(ctx, &params)?.released.notify_one();
+            Ok(json!({}))
+        }
+        m::SHOW_AGENTS => {
+            let shown = target(ctx, &params)?.show_agents();
+            Ok(json!({ "shown": shown }))
+        }
         m::SUBSCRIBE => subscribe(ctx, params),
         m::PUBLISH => {
             #[derive(Deserialize)]
@@ -231,13 +246,16 @@ pub async fn call(ctx: &Ctx, method: &str, params: Value) -> Result<Value, RpcEr
     }
 }
 
-/// `sessions.send`: a prompt through the bridge, else typed into the terminal.
+/// `sessions.send`: a prompt through the bridge, else typed into the terminal. An ended terminal
+/// session starts again with the prompt.
 async fn send(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
     #[derive(Deserialize)]
     struct Send {
         text: String,
         #[serde(default)]
         mode: Option<String>,
+        #[serde(default)]
+        env: BTreeMap<String, String>,
     }
     let session = target(ctx, &params)?;
     let request: Send = parse(params)?;
@@ -245,10 +263,15 @@ async fn send(ctx: &Ctx, params: Value) -> Result<Value, RpcError> {
         return Err(RpcError::invalid_params("the text is empty"));
     }
     if !session.is_live() {
-        return Err(RpcError::new(
-            codes::BAD_STATE,
-            "the session is not running; revive it first",
-        ));
+        if !session.is_pty() {
+            return Err(RpcError::new(
+                codes::BAD_STATE,
+                "the session is not running",
+            ));
+        }
+        ctx.daemon
+            .revive(&session, Some(request.env), Some(request.text))?;
+        return Ok(json!({ "via": "start" }));
     }
     let mode = request.mode.unwrap_or_else(|| "auto".into());
     if !matches!(mode.as_str(), "auto" | "steer" | "followUp" | "keys") {

@@ -1,12 +1,16 @@
 //! The extension inside pi.
 //!
-//! In a pi that the daemon runs (`PI_DAEMON_SESSION` is set), it connects to the daemon at the
+//! It adds `/daemon` (the daemon's settings), `/background` (moves the conversation to the
+//! daemon), and the agents view: the left arrow key on an empty prompt, `/agents` when no other
+//! extension has that command, and a `daemon:agents` message on `pi.events`.
+//!
+//! In a pi that the daemon runs (`PI_DAEMON_SESSION` is set), it also connects to the daemon at the
 //! first `session_start`, subscribes to the agent events, and reports status; the daemon sends it
-//! prompts, aborts, notices, and transcript requests. In any other pi it subscribes to no events:
-//! it adds `/daemon` (the session browser) and `/detach` (hand the conversation to the daemon),
+//! prompts, aborts, notices, and transcript requests. In any other pi it subscribes to no events,
 //! and shows a status item while a daemon runs.
 //!
 //! Other extensions of the session talk to it on `pi.events`:
+//! - `daemon:agents` opens the agents view.
 //! - `daemon:meta` `{ key, text, color? }` puts a badge on the session (`text: null` removes it).
 //! - `daemon:info` is emitted at start: `{ session, name, daemon }`, or `{ session: null }`
 //!   outside the daemon.
@@ -16,16 +20,19 @@ mod remote;
 mod report;
 mod status;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use pi_ext_sdk::{EventCtx, Extension, Host};
+use pi_ext_sdk::{CommandCtx, EventCtx, Extension, Host, ShortcutSpec};
 use serde_json::{Value, json};
 
 use crate::client;
+use crate::config::Config;
 use crate::paths::Paths;
 use crate::peer::Peer;
-use crate::proto::{BridgeHello, MetaItem, StatusUpdate, methods as m};
-pub use handoff::pi_program;
+use crate::proto::{
+    BridgeHello, MetaItem, SessionStatus, State, StatusUpdate, TranscriptItem, methods as m,
+};
 
 /// The connection of a daemon session's pi.
 #[derive(Default)]
@@ -33,6 +40,14 @@ pub struct Bridge {
     pub peer: OnceLock<Peer>,
     pub host: OnceLock<Host>,
     pub session: OnceLock<String>,
+    /// When this extension, and so its pi, started.
+    started_at: u64,
+    /// An event gave the state of pi, so the first report must not overwrite it.
+    state_known: Mutex<bool>,
+    /// The agents view is open in this pi.
+    showing: AtomicBool,
+    /// The status item follows the daemon.
+    watching: AtomicBool,
     totals: Mutex<report::Totals>,
     asking: Mutex<bool>,
 }
@@ -62,9 +77,58 @@ impl Bridge {
             )
         };
         if let Some(update) = update {
+            let mut known = self.state_known.lock().unwrap();
+            *known |= update.state.is_some();
             self.report(update);
         }
     }
+
+    /// Reports the state that pi had before the events arrived, with the end of its conversation.
+    /// pi runs a prompt of its command line at once, so its `agent_start`, or even the whole run,
+    /// may not be among the events.
+    fn report_first(&self, mut update: StatusUpdate, idle: bool, items: &[TranscriptItem]) {
+        let known = self.state_known.lock().unwrap();
+        if !*known {
+            let last = |role| items.iter().rev().find(|item| item.role == role);
+            update.status.last_text = last("assistant").map(|item| report::cut(&item.text, 600));
+            update.status.last_prompt = last("user").map(|item| report::cut(&item.text, 200));
+            let answered = last("assistant").and_then(|item| item.at);
+            let ran = answered.is_some_and(|at| at >= self.started_at);
+            if ran || !idle {
+                self.report(StatusUpdate {
+                    state: Some(State::Working),
+                    status: SessionStatus {
+                        run_started_at: Some(self.started_at),
+                        ..SessionStatus::default()
+                    },
+                    ..StatusUpdate::default()
+                });
+            }
+            update.state = idle.then_some(State::Idle);
+        }
+        self.report(update);
+    }
+}
+
+/// Whether pi draws its own interface here; RPC and ACP clients have no panels or status line.
+fn in_terminal(host: &Host) -> bool {
+    host.has_ui() && host.init().is_some_and(|init| init.mode == "tui")
+}
+
+/// Shows the status item while the daemon runs. The daemon may start later than this pi, so every
+/// way to the agents calls this.
+fn watch_agents(bridge: &Arc<Bridge>, host: &Host) {
+    if bridge.peer.get().is_some()
+        || !in_terminal(host)
+        || bridge.watching.swap(true, Ordering::SeqCst)
+    {
+        return;
+    }
+    let (bridge, host) = (bridge.clone(), host.clone());
+    tokio::spawn(async move {
+        status::watch(host).await;
+        bridge.watching.store(false, Ordering::SeqCst);
+    });
 }
 
 /// The daemon of this pi's agent directory.
@@ -82,7 +146,10 @@ const EVENTS: &[&str] = &[
 ];
 
 pub fn extension() -> Extension {
-    let bridge = Arc::new(Bridge::default());
+    let bridge = Arc::new(Bridge {
+        started_at: crate::util::now_ms(),
+        ..Bridge::default()
+    });
     let mut ext = Extension::new(crate::NAME);
     for event in EVENTS {
         let bridge = bridge.clone();
@@ -95,8 +162,6 @@ pub fn extension() -> Extension {
         });
     }
     let starting = bridge.clone();
-    let commands = bridge.clone();
-    let detaching = bridge.clone();
     ext.on_start(move |host: Host| {
         let bridge = starting.clone();
         async move {
@@ -106,31 +171,109 @@ pub fn extension() -> Extension {
     })
     .command(
         "daemon",
-        "Browse, attach to, and start detachable pi sessions",
-        move |args: String, ctx: pi_ext_sdk::CommandCtx| {
-            let bridge = commands.clone();
-            async move { crate::tui::panel::run(bridge, ctx.host().clone(), args).await }
+        "Settings of the daemon that runs background agents",
+        |_args: String, ctx: CommandCtx| async move {
+            if !in_terminal(ctx.host()) {
+                let text = "/daemon needs pi's terminal interface.";
+                return ctx.host().notify_error(text).await;
+            }
+            crate::tui::panel::settings(ctx.host()).await
         },
     )
     .command(
-        "detach",
-        "Keep this conversation running in the daemon and close this pi",
-        move |_args: String, ctx: pi_ext_sdk::CommandCtx| {
-            let bridge = detaching.clone();
-            async move { handoff::detach(&bridge, ctx.host()).await }
+        "background",
+        "Continue this conversation in the background; with an empty one, start an agent (`/background fix the tests`)",
+        move |args: String, ctx: CommandCtx| {
+            let bridge = bridge.clone();
+            async move {
+                let done = handoff::background(&bridge, ctx.host(), args.trim()).await;
+                watch_agents(&bridge, ctx.host());
+                done
+            }
         },
     )
 }
 
+/// Opens the agents view: in a daemon session in place of pi, else in a panel.
+async fn show_agents(bridge: &Arc<Bridge>, host: &Host) -> pi_ext_sdk::Result<()> {
+    if let Some(peer) = bridge.peer.get() {
+        return match peer.call(m::SHOW_AGENTS, json!({})).await {
+            Ok(_) => Ok(()),
+            Err(err) => {
+                host.notify_error(format!("Cannot show the agents: {err}"))
+                    .await
+            }
+        };
+    }
+    if !in_terminal(host) {
+        let text = "The agents view needs pi's terminal interface.";
+        return host.notify_error(text).await;
+    }
+    if bridge.showing.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let opened = crate::tui::panel::agents(host).await;
+    bridge.showing.store(false, Ordering::SeqCst);
+    watch_agents(bridge, host);
+    match opened? {
+        Some(id) => handoff::open(host, &id).await,
+        None => Ok(()),
+    }
+}
+
+/// The ways to the agents view that depend on pi and on the other extensions.
+async fn add_ways_to_agents(bridge: &Arc<Bridge>, host: &Host) -> pi_ext_sdk::Result<()> {
+    let Some(init) = host.init().filter(|_| in_terminal(host)) else {
+        return Ok(());
+    };
+    if init.has_feature("shortcut.when") && Config::load(&paths(host).config).0.left_arrow {
+        let spec = ShortcutSpec {
+            shortcut: "left".into(),
+            description: Some("Show the background agents (empty prompt)".into()),
+            when: Some("emptyEditor".into()),
+        };
+        let bridge = bridge.clone();
+        let show = move |ctx: CommandCtx| {
+            let bridge = bridge.clone();
+            async move { show_agents(&bridge, ctx.host()).await }
+        };
+        host.register_shortcut_spec(spec, show).await?;
+    }
+    let taken = host.all_commands().await?;
+    if !taken.iter().any(|command| command["name"] == "agents") {
+        let bridge = bridge.clone();
+        let show = move |_args: String, ctx: CommandCtx| {
+            let bridge = bridge.clone();
+            async move { show_agents(&bridge, ctx.host()).await }
+        };
+        host.register_command("agents", "Show the background agents", show)
+            .await?;
+    }
+    let mut messages = host.subscribe("daemon:agents").await?;
+    let (bridge, host) = (bridge.clone(), host.clone());
+    tokio::spawn(async move {
+        while messages.recv().await.is_some() {
+            if let Err(err) = show_agents(&bridge, &host).await {
+                pi_ext_sdk::warn!("daemon: cannot show the agents: {err}");
+            }
+        }
+    });
+    Ok(())
+}
+
 async fn start(bridge: Arc<Bridge>, host: Host) {
     let _ = bridge.host.set(host.clone());
+    crate::cli::host_runs_commands(host.init().is_some_and(|init| init.has_feature("cli")));
+    if let Err(err) = add_ways_to_agents(&bridge, &host).await {
+        pi_ext_sdk::warn!("daemon: {err}");
+    }
     let session = std::env::var("PI_DAEMON_SESSION")
         .ok()
         .filter(|s| !s.is_empty());
     let token = std::env::var("PI_DAEMON_SESSION_TOKEN").unwrap_or_default();
     let Some(session) = session else {
         let _ = host.emit("daemon:info", json!({ "session": null })).await;
-        status::watch(host).await;
+        watch_agents(&bridge, &host);
         return;
     };
     let hello = BridgeHello {
@@ -157,13 +300,16 @@ async fn start(bridge: Arc<Bridge>, host: Host) {
     }
     if let Some(snapshot) = host.snapshot() {
         let mut update = report::from_snapshot(&snapshot);
-        update.state = Some(if snapshot.is_idle == Some(false) {
-            crate::proto::State::Working
-        } else {
-            crate::proto::State::Idle
-        });
         update.status.pi_version = host.init().map(|i| i.pi_version);
-        bridge.report(update);
+        let items = match snapshot.session_file.clone() {
+            Some(file) => {
+                let read = move || crate::transcript::read_file(file.as_ref(), 20);
+                let items = tokio::task::spawn_blocking(read).await;
+                items.ok().and_then(Result::ok).unwrap_or_default()
+            }
+            None => Vec::new(),
+        };
+        bridge.report_first(update, host.is_idle().await.unwrap_or(true), &items);
     }
     let _ = host
         .emit(
@@ -171,7 +317,9 @@ async fn start(bridge: Arc<Bridge>, host: Host) {
             json!({ "session": session, "name": name, "daemon": reply.daemon.version }),
         )
         .await;
-    status::show_session(&host, &name).await;
+    if in_terminal(&host) {
+        status::show_session(&host, &name).await;
+    }
     let meta_host = host.clone();
     let meta_bridge = bridge.clone();
     tokio::spawn(async move { forward_meta(meta_bridge, meta_host).await });

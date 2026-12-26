@@ -1,25 +1,19 @@
-//! How sessions look in the CLI, the browser, and the panel in pi.
+//! How sessions look in the CLI, the agents view, and the panel in pi.
 
 use pi_ext_sdk::style::Color;
 
 use crate::proto::{Attention, SessionInfo, State};
 use crate::util;
 
-/// Spinner frames for working sessions.
-pub const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+/// Frames of a working session's mark.
+pub const SPINNER: [&str; 10] = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"];
 
+/// `✻` while pi runs, animated while it works; `∙` once its process ended.
 pub fn state_glyph(info: &SessionInfo, frame: usize) -> &'static str {
-    match (info.attention, info.state) {
-        (Some(Attention::Input), _) | (_, State::Asking) => "?",
-        (Some(Attention::Error), _) => "!",
-        (_, State::Working) => SPINNER[frame % SPINNER.len()],
-        (Some(Attention::Done), _) => "✓",
-        (_, State::Starting) => "◌",
-        (_, State::Idle) => "●",
-        (_, State::Exited) => "○",
-        (_, State::Failed) => "✗",
-        (_, State::Stopped) => "■",
-        (_, State::Lost) => "◇",
+    match info.state {
+        State::Working | State::Starting => SPINNER[frame % SPINNER.len()],
+        State::Idle | State::Asking => "✻",
+        State::Exited | State::Failed | State::Stopped | State::Lost => "∙",
     }
 }
 
@@ -28,21 +22,53 @@ pub fn state_color(info: &SessionInfo) -> Color {
         (Some(Attention::Error), _) | (_, State::Failed) => Color::Red,
         (Some(Attention::Input), _) | (_, State::Asking) => Color::Yellow,
         (Some(Attention::Done), _) => Color::Green,
-        (_, State::Working) => Color::Cyan,
-        (_, State::Idle) => Color::Green,
-        (_, State::Starting) => Color::Blue,
+        (_, State::Working | State::Starting) => Color::Cyan,
         _ => Color::Gray,
     }
 }
 
-/// The theme token of [`state_color`], for pi's themed panel.
-pub fn state_token(info: &SessionInfo) -> &'static str {
-    match state_color(info) {
-        Color::Red => "error",
-        Color::Yellow => "warning",
-        Color::Green => "success",
-        Color::Cyan | Color::Blue => "accent",
-        _ => "muted",
+/// What a session needs from the user, in the order of the agents view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Group {
+    Pinned,
+    NeedsInput,
+    Working,
+    Completed,
+}
+
+impl Group {
+    pub const ALL: [Group; 4] = [
+        Group::Pinned,
+        Group::NeedsInput,
+        Group::Working,
+        Group::Completed,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Group::Pinned => "Pinned",
+            Group::NeedsInput => "Needs input",
+            Group::Working => "Working",
+            Group::Completed => "Completed",
+        }
+    }
+}
+
+/// The group by state; `Pinned` only in [`group`].
+pub fn state_group(info: &SessionInfo) -> Group {
+    match (info.attention, info.state) {
+        (_, State::Working | State::Starting) => Group::Working,
+        (_, State::Asking) => Group::NeedsInput,
+        (Some(Attention::Input | Attention::Error), State::Idle) => Group::NeedsInput,
+        _ => Group::Completed,
+    }
+}
+
+pub fn group(info: &SessionInfo) -> Group {
+    if info.pinned {
+        Group::Pinned
+    } else {
+        state_group(info)
     }
 }
 
@@ -57,36 +83,39 @@ pub fn state_label(info: &SessionInfo) -> &'static str {
 /// What the session does or did last, in one line.
 pub fn activity(info: &SessionInfo) -> String {
     let status = &info.status;
-    if !info.state.is_live() {
-        return info.exit_reason.clone().unwrap_or_default();
+    let prompt = || {
+        let prompt = status.last_prompt.as_deref()?;
+        Some(format!("› {}", util::first_line(prompt, 200)))
+    };
+    let text = || Some(util::first_line(status.last_text.as_deref()?, 200));
+    let line = match info.state {
+        State::Starting => Some("starting pi".into()),
+        State::Working => status.tool.clone().or_else(prompt).or_else(text),
+        State::Asking => status.tool.clone().or_else(text),
+        State::Idle => status
+            .error
+            .as_deref()
+            .filter(|_| info.attention == Some(Attention::Error))
+            .map(|error| util::first_line(error, 200))
+            .or_else(text)
+            .or_else(prompt),
+        State::Exited | State::Stopped => text().or_else(|| info.exit_reason.clone()),
+        State::Failed | State::Lost => {
+            let reason = info.exit_reason.clone().unwrap_or_default();
+            Some(match text() {
+                Some(text) if !reason.is_empty() => format!("{reason} · {text}"),
+                Some(text) => text,
+                None => reason,
+            })
+        }
+    };
+    match line {
+        Some(line) => line,
+        None if info.state.is_live() && !info.bridge => {
+            "no status: this pi has no daemon extension".into()
+        }
+        None => String::new(),
     }
-    if let Some(error) = status
-        .error
-        .as_deref()
-        .filter(|_| info.attention == Some(Attention::Error))
-    {
-        return util::first_line(error, 200);
-    }
-    if let Some(tool) = status
-        .tool
-        .as_deref()
-        .filter(|_| info.state == State::Working)
-    {
-        return tool.to_owned();
-    }
-    if info.state == State::Starting {
-        return "starting pi".into();
-    }
-    if let Some(text) = status.last_text.as_deref() {
-        return util::first_line(text, 200);
-    }
-    if let Some(prompt) = status.last_prompt.as_deref() {
-        return format!("› {}", util::first_line(prompt, 200));
-    }
-    if !info.bridge {
-        return "no status from pi (the daemon extension is not loaded in it)".into();
-    }
-    String::new()
 }
 
 /// How long ago the session last did something, or how long it ran.
@@ -99,27 +128,64 @@ pub fn age(info: &SessionInfo, now: u64) -> String {
     util::fmt_age(now.saturating_sub(at))
 }
 
-/// Attention first, then running sessions by recent activity, then ended ones by end time.
+/// By group, then sessions with news, running ones, and ended ones, each by recent activity.
 pub fn sort(sessions: &mut [SessionInfo]) {
-    sessions.sort_by(|a, b| {
-        let rank = |s: &SessionInfo| -> u8 {
-            match (s.attention, s.state.is_live()) {
-                (Some(Attention::Input), _) => 0,
-                (Some(Attention::Error), _) => 1,
-                (Some(Attention::Done), _) => 2,
-                (None, true) => 3,
-                (None, false) => 4,
-            }
+    sessions.sort_by_cached_key(|s| {
+        let rank = match (s.attention, s.state.is_live()) {
+            (Some(_), _) => 0,
+            (None, true) => 1,
+            (None, false) => 2,
         };
-        let recent = |s: &SessionInfo| {
-            if s.state.is_live() {
-                s.last_activity_at
-            } else {
-                s.ended_at.unwrap_or(s.created_at)
-            }
+        let recent = if s.state.is_live() {
+            s.last_activity_at
+        } else {
+            s.ended_at.unwrap_or(s.created_at)
         };
-        rank(a).cmp(&rank(b)).then(recent(b).cmp(&recent(a)))
+        (group(s), rank, std::cmp::Reverse(recent))
     });
+}
+
+/// `1 needs input · 2 working · 3 completed`, without the zeros.
+pub fn counts<'a>(sessions: impl Iterator<Item = &'a SessionInfo>) -> Vec<(Group, usize)> {
+    let mut counts = [
+        (Group::NeedsInput, 0),
+        (Group::Working, 0),
+        (Group::Completed, 0),
+    ];
+    for session in sessions {
+        let group = state_group(session);
+        if let Some(count) = counts.iter_mut().find(|(g, _)| *g == group) {
+            count.1 += 1;
+        }
+    }
+    counts.into_iter().filter(|(_, n)| *n > 0).collect()
+}
+
+/// A short session name from the words of a prompt, such as `fix-failing-tests-auth`.
+pub fn name_for(prompt: &str) -> Option<String> {
+    const FILLERS: &[&str] = &[
+        "a", "an", "and", "are", "at", "can", "could", "for", "i", "in", "is", "it", "me", "my",
+        "of", "on", "our", "please", "so", "that", "the", "then", "this", "to", "we", "with",
+        "you",
+    ];
+    const LONGEST: usize = 28;
+    let mut name = String::new();
+    let words = prompt
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .filter(|w| !FILLERS.contains(&w.as_str()));
+    for word in words.take(4) {
+        if !name.is_empty() && name.chars().count() + 1 + word.chars().count() > LONGEST {
+            break;
+        }
+        if !name.is_empty() {
+            name.push('-');
+        }
+        name.push_str(&word);
+    }
+    let name: String = name.chars().take(LONGEST).collect();
+    (!name.is_empty()).then_some(name)
 }
 
 /// The session to attach without a name: the one that wants attention, else the most recently

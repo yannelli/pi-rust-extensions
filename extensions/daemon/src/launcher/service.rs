@@ -1,12 +1,16 @@
-//! The optional login service (`daemon install`): a systemd user unit on Linux, a launchd agent on
-//! macOS, a scheduled task on Windows. It runs a shim that finds the installed `pi-rust-ext`
-//! through the marketplace manifest, so an update of the extension does not break the service.
+//! The optional login service (`pi daemon install`): a systemd user unit on Linux, a launchd agent
+//! on macOS, a scheduled task on Windows. It runs `pi daemon run`, and pi finds the installed
+//! extension, so an update of the extension does not break the service.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-use super::{location_env, unit_hash};
+#[cfg(unix)]
+use super::location_env;
+use super::unit_hash;
 use crate::paths::Paths;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,116 +40,6 @@ fn run(program: &str, args: &[&str]) -> io::Result<String> {
         args.first().copied().unwrap_or_default(),
         crate::util::first_line(&text, 200)
     )))
-}
-
-/// The marketplace manifest of this extension, which names the installed binary.
-fn manifest(paths: &Paths) -> PathBuf {
-    paths
-        .agent_dir
-        .join("marketplace")
-        .join("packages")
-        .join(crate::NAME)
-        .join("package.json")
-}
-
-fn shim_path(paths: &Paths) -> PathBuf {
-    if cfg!(windows) {
-        paths.dir.join("pi-daemon.cmd")
-    } else {
-        paths.dir.join("pi-daemon")
-    }
-}
-
-/// Writes the shim that runs `pi-rust-ext daemon <args>`: the binary of the marketplace
-/// manifest, else `exe`.
-pub fn write_shim(paths: &Paths, exe: &Path) -> io::Result<PathBuf> {
-    paths.ensure_dir()?;
-    let shim = shim_path(paths);
-    // Windows tasks cannot set variables, so the service shim selects the directories itself.
-    write_shim_at(paths, &shim, exe, None, &location_env(paths))?;
-    Ok(shim)
-}
-
-/// `daemon link`: a `pi-daemon` command on `PATH`. Returns its path and whether its directory is
-/// on `PATH`.
-pub fn link(paths: &Paths, dir: Option<PathBuf>, name: &str) -> io::Result<(PathBuf, bool)> {
-    let dir = match dir {
-        Some(dir) => dir,
-        None if cfg!(windows) => std::env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .ok_or_else(|| io::Error::other("LOCALAPPDATA is not set; pass --dir"))?
-            .join("Microsoft")
-            .join("WindowsApps"),
-        None => pi_ext_sdk::paths::home_dir().join(".local").join("bin"),
-    };
-    std::fs::create_dir_all(&dir)?;
-    let file = if cfg!(windows) {
-        format!("{name}.cmd")
-    } else {
-        name.to_owned()
-    };
-    let path = dir.join(file);
-    write_shim_at(paths, &path, &std::env::current_exe()?, Some(name), &[])?;
-    let on_path = std::env::var_os("PATH")
-        .is_some_and(|p| std::env::split_paths(&p).any(|entry| entry == dir));
-    Ok((path, on_path))
-}
-
-fn write_shim_at(
-    paths: &Paths,
-    shim: &Path,
-    exe: &Path,
-    prog: Option<&str>,
-    env: &[(String, String)],
-) -> io::Result<()> {
-    let exe = exe.to_string_lossy();
-    let mut vars: Vec<(String, String)> = prog
-        .map(|p| ("PI_DAEMON_PROG".to_owned(), p.to_owned()))
-        .into_iter()
-        .collect();
-    vars.extend(env.iter().cloned());
-    let manifest = manifest(paths);
-    let manifest = manifest.to_string_lossy();
-    #[cfg(unix)]
-    let text = format!(
-        "#!/bin/sh\n\
-         # Written by `pi-rust-ext daemon`. Runs the installed pi-rust-ext.\n\
-         manifest={manifest}\n\
-         exe=\n\
-         if [ -f \"$manifest\" ]; then\n\
-         \x20 exe=$(sed -n 's/^ *\"command\": *\"\\(.*\\)\",\\{{0,1\\}}$/\\1/p' \"$manifest\" | head -n 1)\n\
-         fi\n\
-         [ -x \"$exe\" ] || exe={fallback}\n\
-         {prog}exec \"$exe\" {name} \"$@\"\n",
-        manifest = crate::util::shell_quote(&manifest),
-        fallback = crate::util::shell_quote(&exe),
-        name = crate::NAME,
-        prog = vars
-            .iter()
-            .map(|(k, v)| format!("{k}={} export {k}\n", crate::util::shell_quote(v)))
-            .collect::<String>(),
-    );
-    #[cfg(windows)]
-    let text = format!(
-        "@echo off\r\n\
-         rem Written by `pi-rust-ext daemon`. Runs the installed pi-rust-ext.\r\n\
-         setlocal\r\n\
-         set \"exe={exe}\"\r\n\
-         for /f \"usebackq delims=\" %%e in (`powershell -NoProfile -Command \"try {{ (Get-Content -Raw '{manifest}' | ConvertFrom-Json).pi.native[0].command }} catch {{ }}\"`) do set \"exe=%%e\"\r\n\
-         {prog}\"%exe%\" {name} %*\r\n",
-        name = crate::NAME,
-        prog = vars
-            .iter()
-            .map(|(k, v)| format!("set \"{k}={v}\"\r\n"))
-            .collect::<String>(),
-    );
-    crate::paths::write_private(shim, text.as_bytes())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(shim, std::fs::Permissions::from_mode(0o700))?;
-    }
-    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -238,10 +132,13 @@ pub(super) fn start(paths: &Paths) -> io::Result<()> {
     }
 }
 
-/// Installs and enables the login service. Returns what was done, for the user.
-pub fn install(paths: &Paths) -> io::Result<String> {
-    let exe = std::env::current_exe()?;
-    let shim = write_shim(paths, &exe)?;
+/// Installs and enables the login service, which runs the program `pi`. Returns what was done,
+/// for the user.
+pub fn install(paths: &Paths, pi: Option<&Path>) -> io::Result<String> {
+    let pi = pi.ok_or_else(|| {
+        io::Error::other("the login service needs a pi that runs `pi daemon`; update pi first")
+    })?;
+    paths.ensure_dir()?;
     let log = paths.log.to_string_lossy().into_owned();
     #[cfg(target_os = "linux")]
     {
@@ -259,7 +156,7 @@ pub fn install(paths: &Paths) -> io::Result<String> {
              Documentation=https://github.com/yannelli/pi-rust-extensions/tree/main/extensions/daemon\n\n\
              [Service]\n\
              Type=simple\n\
-             ExecStart=\"{shim}\" serve --launched-by service\n\
+             ExecStart=\"{pi}\" daemon run --launched-by service\n\
              {env}\
              Restart=on-failure\n\
              RestartSec=2\n\
@@ -270,7 +167,7 @@ pub fn install(paths: &Paths) -> io::Result<String> {
              [Install]\n\
              WantedBy=default.target\n",
             dir = paths.dir.display(),
-            shim = shim.display(),
+            pi = pi.display(),
         );
         std::fs::write(&path, text)?;
         run("systemctl", &["--user", "daemon-reload"])?;
@@ -299,7 +196,7 @@ pub fn install(paths: &Paths) -> io::Result<String> {
              <plist version=\"1.0\">\n<dict>\n\
              \x20 <key>Label</key><string>{label}</string>\n\
              \x20 <key>ProgramArguments</key>\n  <array>\n\
-             \x20   <string>{shim}</string><string>serve</string><string>--launched-by</string><string>service</string>\n\
+             \x20   <string>{pi}</string><string>daemon</string><string>run</string><string>--launched-by</string><string>service</string>\n\
              \x20 </array>\n\
              \x20 <key>EnvironmentVariables</key>\n  <dict>\n{env}  </dict>\n\
              \x20 <key>RunAtLoad</key><true/>\n\
@@ -309,7 +206,7 @@ pub fn install(paths: &Paths) -> io::Result<String> {
              \x20 <key>StandardErrorPath</key><string>{log}</string>\n\
              </dict>\n</plist>\n",
             label = label(paths),
-            shim = xml(&shim.to_string_lossy()),
+            pi = xml(&pi.to_string_lossy()),
             log = xml(&log),
         );
         std::fs::write(&path, text)?;
@@ -323,7 +220,15 @@ pub fn install(paths: &Paths) -> io::Result<String> {
     #[cfg(windows)]
     {
         let _ = log;
-        let action = format!("\"{}\" start --detach", shim.display());
+        // A task cannot set variables, so the arguments select the directories.
+        let mut action = format!(
+            "\"{}\" --agent-dir \"{}\" daemon start --detach",
+            pi.display(),
+            paths.agent_dir.display()
+        );
+        if let Some(dir) = crate::paths::custom_state_dir() {
+            action.push_str(&format!(" --state-dir \"{}\"", dir.display()));
+        }
         run(
             "schtasks",
             &[
@@ -346,7 +251,7 @@ pub fn install(paths: &Paths) -> io::Result<String> {
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     {
-        let _ = (shim, log);
+        let _ = (pi, log);
         Err(io::Error::other("no login service on this platform"))
     }
 }

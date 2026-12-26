@@ -1,6 +1,6 @@
 //! Starting the daemon when a client needs it.
 //!
-//! `auto` picks, in order: the installed login service (`daemon install`); on Linux with linger
+//! `auto` picks, in order: the installed login service (`pi daemon install`); on Linux with linger
 //! on, a transient `systemd-run --user` unit, which survives every logout; else a detached
 //! process. Without linger, the user's systemd stops its units at the last logout, while a
 //! detached process outlives an SSH drop unless logind kills all user processes (`doctor`
@@ -12,7 +12,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
-pub use service::{ServiceState, install, link, service_state, uninstall};
+pub use service::{ServiceState, install, service_state, uninstall};
 
 use crate::config::{Config, Launcher};
 use crate::paths::Paths;
@@ -125,7 +125,7 @@ pub(crate) fn location_env(paths: &Paths) -> Vec<(String, String)> {
         "PI_CODING_AGENT_DIR".to_owned(),
         paths.agent_dir.to_string_lossy().into_owned(),
     )];
-    if std::env::var_os("PI_DAEMON_DIR").is_some_and(|d| !d.is_empty()) {
+    if crate::paths::custom_state_dir().is_some() {
         env.push((
             "PI_DAEMON_DIR".into(),
             paths.dir.to_string_lossy().into_owned(),
