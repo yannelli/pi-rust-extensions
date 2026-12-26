@@ -1,0 +1,300 @@
+{
+  "usages": [
+    [
+      "web-search",
+      {
+        "panel": true,
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "web-search.json",
+      "description": "The project file replaces global keys and applies only in a trusted project. A change applies at the next search.",
+      "location": {
+        "kind": "file",
+        "path": "ext/web-search.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "defaultProvider": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "native",
+              "exa",
+              "tavily",
+              "brave",
+              "firecrawl"
+            ],
+            "x-enumDescriptions": [
+              "Native search, else the first API with a key",
+              "The search of the current or search model",
+              "Exa",
+              "Tavily",
+              "Brave",
+              "Firecrawl"
+            ],
+            "title": "Default provider",
+            "description": "The provider of a tool without its own choice.",
+            "default": "auto"
+          },
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "native",
+                "exa",
+                "tavily",
+                "brave",
+                "firecrawl"
+              ],
+              "x-enumDescriptions": [
+                "Native search, else the first API with a key",
+                "The search of the current or search model",
+                "Exa",
+                "Tavily",
+                "Brave",
+                "Firecrawl"
+              ]
+            },
+            "title": "Tool providers",
+            "description": "A tool name to its provider; defaultProvider without it.",
+            "properties": {
+              "web_search": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "native",
+                  "exa",
+                  "tavily",
+                  "brave",
+                  "firecrawl"
+                ],
+                "x-enumDescriptions": [
+                  "Native search, else the first API with a key",
+                  "The search of the current or search model",
+                  "Exa",
+                  "Tavily",
+                  "Brave",
+                  "Firecrawl"
+                ],
+                "title": "Web search"
+              },
+              "url_context": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "native",
+                  "exa",
+                  "tavily",
+                  "brave",
+                  "firecrawl"
+                ],
+                "x-enumDescriptions": [
+                  "Native search, else the first API with a key",
+                  "The search of the current or search model",
+                  "Exa",
+                  "Tavily",
+                  "Brave",
+                  "Firecrawl"
+                ],
+                "title": "URL context",
+                "description": "Brave has no page fetch, so url_context is off with it."
+              }
+            }
+          },
+          "searchModel": {
+            "type": "string",
+            "pattern": "^[^/]+/.+$",
+            "title": "Search model",
+            "description": "The model for native search as provider/id; the current model without it.",
+            "x-suggest": "model",
+            "examples": [
+              "openai/gpt-5.1"
+            ]
+          },
+          "providers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "baseUrl": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Base URL",
+                  "description": "The API endpoint; a trailing / is ignored.",
+                  "examples": [
+                    "https://search.example.com"
+                  ]
+                },
+                "maxResults": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20,
+                  "title": "Max results",
+                  "description": "Results per search.",
+                  "default": 10
+                }
+              },
+              "title": "Provider"
+            },
+            "properties": {
+              "exa": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Base URL",
+                    "description": "The API endpoint; a trailing / is ignored.",
+                    "default": "https://api.exa.ai"
+                  },
+                  "maxResults": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "title": "Max results",
+                    "description": "Results per search.",
+                    "default": 10
+                  }
+                },
+                "title": "Exa"
+              },
+              "tavily": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Base URL",
+                    "description": "The API endpoint; a trailing / is ignored.",
+                    "default": "https://api.tavily.com"
+                  },
+                  "maxResults": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "title": "Max results",
+                    "description": "Results per search.",
+                    "default": 10
+                  }
+                },
+                "title": "Tavily"
+              },
+              "brave": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Base URL",
+                    "description": "The API endpoint; a trailing / is ignored.",
+                    "default": "https://api.search.brave.com"
+                  },
+                  "maxResults": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "title": "Max results",
+                    "description": "Results per search.",
+                    "default": 10
+                  }
+                },
+                "title": "Brave"
+              },
+              "firecrawl": {
+                "type": "object",
+                "properties": {
+                  "baseUrl": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Base URL",
+                    "description": "The API endpoint; a trailing / is ignored.",
+                    "default": "https://api.firecrawl.dev"
+                  },
+                  "maxResults": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20,
+                    "title": "Max results",
+                    "description": "Results per search.",
+                    "default": 10
+                  }
+                },
+                "title": "Firecrawl"
+              }
+            },
+            "title": "Providers",
+            "description": "Base URL and result count of each search API."
+          }
+        }
+      }
+    },
+    {
+      "id": "keys",
+      "title": "API keys",
+      "description": "The extension writes this file with mode 0600. A change applies at the next search.",
+      "location": {
+        "kind": "file",
+        "path": "ext/web-search/keys.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        },
+        "properties": {
+          "exa": {
+            "type": "string",
+            "x-secret": true,
+            "title": "Exa API key",
+            "description": "Used before the EXA_API_KEY environment variable.",
+            "examples": [
+              "your-exa-key"
+            ]
+          },
+          "tavily": {
+            "type": "string",
+            "x-secret": true,
+            "title": "Tavily API key",
+            "description": "Used before the TAVILY_API_KEY environment variable.",
+            "examples": [
+              "your-tavily-key"
+            ]
+          },
+          "brave": {
+            "type": "string",
+            "x-secret": true,
+            "title": "Brave API key",
+            "description": "Used before the BRAVE_API_KEY environment variable.",
+            "examples": [
+              "your-brave-key"
+            ]
+          },
+          "firecrawl": {
+            "type": "string",
+            "x-secret": true,
+            "title": "Firecrawl API key",
+            "description": "Used before the FIRECRAWL_API_KEY environment variable.",
+            "examples": [
+              "your-firecrawl-key"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

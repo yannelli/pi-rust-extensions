@@ -6,6 +6,8 @@ pub mod auth;
 pub mod citations;
 pub mod config;
 pub mod context;
+#[cfg(test)]
+mod describe;
 pub mod format;
 pub mod http;
 pub mod keys;

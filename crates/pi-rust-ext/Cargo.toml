@@ -39,7 +39,11 @@ required-features = ["extra"]
 name = "x4_e2e"
 required-features = ["extra"]
 
+[build-dependencies]
+serde_json.workspace = true
+
 [dependencies]
+pi-ext-sdk = { path = "../pi-ext-sdk" }
 pi-ext-compactor = { path = "../../extensions/compactor", optional = true }
 pi-ext-observational-memory = { path = "../../extensions/observational-memory", optional = true }
 pi-ext-subscription-router = { path = "../../extensions/subscription-router", optional = true }

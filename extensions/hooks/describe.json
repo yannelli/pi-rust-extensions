@@ -1,0 +1,356 @@
+{
+  "usages": [
+    [
+      "worktree",
+      {
+        "args": [
+          {
+            "name": "name",
+            "description": "Worktree and branch name; a generated one without it",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "exit",
+            "description": "Switch back and remove the worktree",
+            "options": [
+              {
+                "name": "--force",
+                "description": "Remove it even with changes"
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "changes": true
+      }
+    ],
+    [
+      "add-dir",
+      {
+        "args": [
+          {
+            "name": "path",
+            "description": "A directory, relative to the cwd or absolute",
+            "type": "text",
+            "required": true,
+            "suggest": "path"
+          }
+        ]
+      }
+    ],
+    [
+      "hooks",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Show the hooks and options"
+          }
+        ],
+        "panel": true,
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "hooks.json",
+      "description": "The project file applies in a trusted project and wins per key.",
+      "location": {
+        "kind": "file",
+        "path": "ext/hooks.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "object",
+            "properties": {
+              "claude": {
+                "type": "boolean",
+                "default": true
+              },
+              "codex": {
+                "type": "boolean",
+                "default": true
+              },
+              "pi": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "title": "Sources",
+            "description": "Turn a hook source off; the project file wins per source."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "project",
+              "both"
+            ],
+            "title": "Load scope",
+            "description": "Which hook files load.",
+            "default": "both"
+          },
+          "trustAll": {
+            "type": "boolean",
+            "title": "Trust all hooks",
+            "description": "Run all hooks without a trust prompt; read from the global file only.",
+            "default": false
+          },
+          "conflicts": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "warn",
+              "override"
+            ],
+            "x-enumDescriptions": [
+              "merge: run the hooks of all layers (the Claude Code and Codex default)",
+              "warn: run the hooks of all layers and show a warning for each conflict",
+              "override: run only the most specific layer (local, then project, then global)"
+            ],
+            "title": "Layer conflicts",
+            "description": "Read from the global file only.",
+            "default": "merge"
+          },
+          "disabled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "Disabled hooks",
+            "description": "Hashes of disabled hooks; /hooks writes them.",
+            "default": [],
+            "readOnly": true
+          },
+          "hooks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "matcher": {
+                    "type": "string",
+                    "title": "Matcher",
+                    "description": "A name, a | list, or a regex; *, empty, or absent match all.",
+                    "examples": [
+                      "Bash"
+                    ]
+                  },
+                  "hooks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "command",
+                            "http",
+                            "prompt",
+                            "mcp_tool",
+                            "agent"
+                          ],
+                          "title": "Type",
+                          "description": "Another value runs as command.",
+                          "default": "command"
+                        },
+                        "command": {
+                          "type": "string",
+                          "title": "Command",
+                          "description": "Run with sh -c; the event JSON is its stdin.",
+                          "examples": [
+                            "./check.sh"
+                          ]
+                        },
+                        "args": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "examples": [
+                              "--strict"
+                            ]
+                          },
+                          "title": "Arguments",
+                          "description": "Exec form: run command with these arguments and no shell."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 86400,
+                          "title": "Timeout",
+                          "description": "Seconds; 0 or less uses the default of the event and type.",
+                          "examples": [
+                            30
+                          ]
+                        },
+                        "async": {
+                          "type": "boolean",
+                          "title": "Background",
+                          "description": "Run in the background; it cannot block.",
+                          "default": false
+                        },
+                        "once": {
+                          "type": "boolean",
+                          "title": "Once",
+                          "description": "Stop after one run that exits 0 and does not block.",
+                          "default": false
+                        },
+                        "statusMessage": {
+                          "type": "string",
+                          "title": "Status",
+                          "description": "Shown while the hook runs.",
+                          "examples": [
+                            "Checking"
+                          ]
+                        }
+                      }
+                    },
+                    "title": "Handlers",
+                    "default": []
+                  }
+                }
+              }
+            },
+            "title": "pi hooks",
+            "description": "Claude Code hook events, such as PreToolUse, to matcher groups.",
+            "examples": [
+              {
+                "PreToolUse": [
+                  {
+                    "matcher": "Bash",
+                    "hooks": [
+                      {
+                        "type": "command",
+                        "command": "./check.sh",
+                        "timeout": 30
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "managed": {
+            "type": "object",
+            "properties": {
+              "claudeFiles": {
+                "type": "boolean",
+                "title": "Claude managed settings files",
+                "description": "Read managed-settings.json and managed-settings.d/*.json.",
+                "default": true
+              },
+              "claudeMdm": {
+                "type": "boolean",
+                "title": "Claude MDM profile (macOS)",
+                "description": "Read the com.anthropic.claudecode managed preferences plist.",
+                "default": true
+              },
+              "claudeRegistry": {
+                "type": "boolean",
+                "title": "Claude registry policy (Windows)",
+                "description": "Read the Settings value under HKLM and HKCU SOFTWARE\\Policies\\ClaudeCode.",
+                "default": true
+              },
+              "claudeServer": {
+                "type": "boolean",
+                "title": "Claude server-managed settings",
+                "description": "Read the remote-settings.json copy that Claude Code keeps.",
+                "default": true
+              },
+              "forceEnabledPlugins": {
+                "type": "boolean",
+                "title": "Force-enabled plugin hooks",
+                "description": "Run hooks of plugins that Claude managed enabledPlugins sets to true, under allowManagedHooksOnly or a non-managed disableAllHooks.",
+                "default": true
+              },
+              "codexSystem": {
+                "type": "boolean",
+                "title": "Codex system hooks",
+                "description": "hooks.json and config.toml in the Codex system dir",
+                "default": true
+              },
+              "codexRequirements": {
+                "type": "boolean",
+                "title": "Codex requirements.toml",
+                "description": "[hooks] and hook pins of the system requirements.toml",
+                "default": true
+              },
+              "codexMdm": {
+                "type": "boolean",
+                "title": "Codex MDM",
+                "description": "macOS managed preferences of com.openai.codex",
+                "default": true
+              },
+              "codexCloud": {
+                "type": "boolean",
+                "title": "Codex cloud",
+                "description": "The cloud bundle cache in $CODEX_HOME; hooks need trust",
+                "default": true
+              },
+              "codexLegacy": {
+                "type": "boolean",
+                "title": "Codex managed_config.toml",
+                "description": "Legacy /etc/codex/managed_config.toml (Unix)",
+                "default": true
+              }
+            },
+            "title": "managed",
+            "description": "Feature switches; read from the global file only."
+          },
+          "plugins": {
+            "type": "object",
+            "properties": {
+              "codex": {
+                "type": "boolean",
+                "title": "Codex plugin hooks",
+                "description": "Hooks of enabled plugins in $CODEX_HOME/plugins/cache",
+                "default": true
+              }
+            },
+            "title": "plugins",
+            "description": "Feature switches; read from the global file only."
+          },
+          "codex": {
+            "type": "object",
+            "properties": {
+              "onFailure": {
+                "type": "boolean",
+                "title": "Codex onFailure (follows a Codex pre-release)",
+                "description": "Codex hooks with onFailure: \"block\" block when they fail, as in Codex 0.173.0-alpha.",
+                "default": false
+              }
+            },
+            "title": "codex",
+            "description": "Feature switches; read from the global file only."
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "promptAgentHooks": {
+                "type": "boolean",
+                "title": "Claude prompt and agent hook limit",
+                "description": "Run at most 12 prompt and agent hooks of one event and 24 of the session at once, as Claude Code does.",
+                "default": false
+              }
+            },
+            "title": "limits",
+            "description": "Feature switches; read from the global file only."
+          }
+        }
+      },
+      "reload": "/hooks list"
+    }
+  ]
+}

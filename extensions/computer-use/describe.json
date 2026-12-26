@@ -1,0 +1,146 @@
+{
+  "usages": [
+    [
+      "computer-use",
+      {
+        "subcommands": [
+          {
+            "name": "setup",
+            "description": "Check the tools and desktop permissions now",
+            "changes": true
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "computer-use.json",
+      "description": "The project file wins per key and applies only in a trusted project; environment variables win over both.",
+      "location": {
+        "kind": "file",
+        "path": "ext/computer-use.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "browser_use": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "true",
+                  "false",
+                  "1",
+                  "0",
+                  "yes",
+                  "no",
+                  "on",
+                  "off",
+                  "enabled",
+                  "disabled"
+                ],
+                "title": "Word",
+                "description": "Also read as a boolean, in any case"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "1 is true, 0 is false"
+              }
+            ],
+            "title": "Browser use",
+            "description": "Lets the agent see and operate browser windows and start the managed browser; false refuses them. PI_COMPUTER_USE_BROWSER_USE wins.",
+            "default": true
+          },
+          "managed_browser": {
+            "type": "string",
+            "enum": [
+              "chrome",
+              "helium"
+            ],
+            "title": "Managed browser",
+            "description": "The browser launch_browser starts. PI_COMPUTER_USE_MANAGED_BROWSER wins.",
+            "default": "chrome"
+          },
+          "headless": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "true",
+                  "false",
+                  "1",
+                  "0",
+                  "yes",
+                  "no",
+                  "on",
+                  "off",
+                  "enabled",
+                  "disabled"
+                ],
+                "title": "Word",
+                "description": "Also read as a boolean, in any case"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "1 is true, 0 is false"
+              }
+            ],
+            "title": "Headless",
+            "description": "When true, desktop act_ui sends no pointer or keyboard input and accepts only press and setText on Accessibility refs. PI_COMPUTER_USE_HEADLESS wins.",
+            "default": false
+          },
+          "cursor_overlay": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "true",
+                  "false",
+                  "1",
+                  "0",
+                  "yes",
+                  "no",
+                  "on",
+                  "off",
+                  "enabled",
+                  "disabled"
+                ],
+                "title": "Word",
+                "description": "Also read as a boolean, in any case"
+              },
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "1 is true, 0 is false"
+              }
+            ],
+            "title": "Cursor overlay",
+            "description": "Shown by /computer-use only: pointer input moves the system cursor and no overlay is drawn.",
+            "default": true
+          }
+        }
+      },
+      "reload": "/computer-use"
+    }
+  ]
+}

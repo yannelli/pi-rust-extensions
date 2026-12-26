@@ -18,6 +18,8 @@ mod commands;
 pub mod config;
 pub mod context;
 pub mod defaults;
+#[cfg(test)]
+mod describe;
 pub mod detached;
 pub mod exec;
 pub mod fork;

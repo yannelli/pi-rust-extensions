@@ -14,6 +14,8 @@ pub(crate) mod cli;
 pub mod client;
 mod config;
 mod control;
+#[cfg(test)]
+mod describe;
 mod ipc;
 mod launcher;
 mod paths;
@@ -44,7 +46,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// starts it (stdin is a pipe), and opens the agents view in a terminal.
 pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(2).collect();
-    if args.is_empty() && !term::stdin_is_terminal() {
+    if args == ["--describe"] || (args.is_empty() && !term::stdin_is_terminal()) {
         return bridge::extension().run();
     }
     cli::main(args)

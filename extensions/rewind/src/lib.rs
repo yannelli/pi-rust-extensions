@@ -7,6 +7,8 @@ use pi_ext_sdk::prelude::*;
 
 pub mod checkpoint;
 pub mod config;
+#[cfg(test)]
+mod describe;
 mod excludes;
 pub mod git;
 mod gitcmd;

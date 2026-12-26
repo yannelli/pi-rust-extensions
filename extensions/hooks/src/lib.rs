@@ -1,5 +1,7 @@
 mod config;
 mod decide;
+#[cfg(test)]
+mod describe;
 mod dispatch;
 mod events;
 mod exec;

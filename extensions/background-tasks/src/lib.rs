@@ -2,6 +2,8 @@
 
 mod active_work;
 mod command;
+#[cfg(test)]
+mod describe;
 mod identity;
 mod launch;
 mod notify;

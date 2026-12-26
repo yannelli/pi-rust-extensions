@@ -1,0 +1,223 @@
+{
+  "usages": [
+    [
+      "plan",
+      {
+        "args": [
+          {
+            "name": "prompt",
+            "description": "Start Plan mode with this prompt, or follow up",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "start",
+            "description": "Start Plan mode without a prompt"
+          },
+          {
+            "name": "show",
+            "description": "Show the ready, saved, or active plan"
+          },
+          {
+            "name": "finalize",
+            "description": "Ask the agent to finish the plan",
+            "agent": true
+          },
+          {
+            "name": "implement",
+            "description": "Implement the ready or saved plan here",
+            "agent": true
+          },
+          {
+            "name": "save",
+            "description": "Save the ready plan and leave Plan mode"
+          },
+          {
+            "name": "settings",
+            "description": "Open Settings",
+            "panel": true
+          },
+          {
+            "name": "export",
+            "description": "Write the plan to a new Markdown file",
+            "args": [
+              {
+                "name": "path",
+                "type": "string",
+                "required": false,
+                "suggest": "path"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "exit",
+            "description": "Leave Plan mode or clear a saved plan"
+          },
+          {
+            "name": "tools",
+            "description": "Choose the tools, then start",
+            "panel": true
+          }
+        ],
+        "panel": true,
+        "agent": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "description": "Global only: a project file could widen the Plan policy. A change applies at its next use.",
+      "location": {
+        "kind": "file",
+        "path": "ext/plan-mode.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "thinkingLevel": {
+            "type": "string",
+            "enum": [
+              "inherit",
+              "off",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "x-suggest": "thinking",
+            "title": "Plan thinking",
+            "description": "Thinking level while Plan mode is active; inherit keeps the session's.",
+            "default": "inherit"
+          },
+          "defaultPlanTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "x-suggest": "tool",
+              "examples": [
+                "read"
+              ]
+            },
+            "title": "Plan tools",
+            "description": "Allowlist for sessions without a /plan tools choice. Without it, the active safe built-ins; [] allows only the Plan tools.",
+            "uniqueItems": true
+          },
+          "implementationPlanRetention": {
+            "type": "string",
+            "enum": [
+              "clear-on-start",
+              "clear-after-first-run",
+              "keep"
+            ],
+            "x-enumDescriptions": [
+              "Until the first implementation run starts",
+              "Through the first implementation run",
+              "Until /plan exit"
+            ],
+            "title": "Plan reinjection",
+            "description": "How long the plan stays in the context after implementation starts.",
+            "default": "clear-on-start"
+          },
+          "defaultImplementationModel": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "anthropic"
+                ]
+              },
+              "modelId": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "claude-opus-5-5"
+                ]
+              }
+            },
+            "title": "Implementation model",
+            "description": "Model for Start fresh and implement; the plan's model without it.",
+            "required": [
+              "provider",
+              "modelId"
+            ],
+            "additionalProperties": false
+          },
+          "defaultImplementationThinkingLevel": {
+            "type": "string",
+            "enum": [
+              "off",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "x-suggest": "thinking",
+            "title": "Implementation thinking",
+            "description": "Thinking level for Start fresh and implement; the plan's without it."
+          },
+          "defaultPlanExportPath": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Export path",
+            "description": "Where /plan export writes without a path.",
+            "x-suggest": "path",
+            "default": "PLAN.md"
+          },
+          "safeSubcommands": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "title": "Safe subcommands",
+            "description": "Bash commands to their read-only subcommands, such as kubectl: [get]. A trusted segment can still change data.",
+            "examples": [
+              {
+                "kubectl": [
+                  "get",
+                  "describe"
+                ]
+              }
+            ]
+          },
+          "toggleShortcut": {
+            "type": "string",
+            "title": "Toggle shortcut",
+            "description": "A pi key id such as ctrl+alt+p. Applies after /reload.",
+            "examples": [
+              "ctrl+alt+p"
+            ]
+          },
+          "planPane": {
+            "type": "string",
+            "enum": [
+              "right",
+              "left",
+              "off"
+            ],
+            "description": "Read for upstream files; there is no pane.",
+            "deprecated": true
+          }
+        }
+      }
+    }
+  ]
+}

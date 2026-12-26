@@ -1,0 +1,2165 @@
+{
+  "usages": [
+    [
+      "statusline",
+      {
+        "subcommands": [
+          {
+            "name": "edit",
+            "description": "Edit the global or project status line",
+            "panel": true
+          },
+          {
+            "name": "compact",
+            "description": "The compact preset",
+            "changes": true
+          },
+          {
+            "name": "stacked",
+            "description": "The stacked preset",
+            "changes": true
+          },
+          {
+            "name": "minimal",
+            "description": "The minimal preset",
+            "changes": true
+          },
+          {
+            "name": "pi-rust",
+            "description": "The pi-rust preset",
+            "changes": true
+          },
+          {
+            "name": "pi",
+            "description": "The pi preset",
+            "changes": true
+          },
+          {
+            "name": "pills",
+            "description": "The pills preset",
+            "changes": true
+          },
+          {
+            "name": "powerline",
+            "description": "The powerline preset",
+            "changes": true
+          },
+          {
+            "name": "claude",
+            "description": "The claude preset",
+            "changes": true
+          },
+          {
+            "name": "codex",
+            "description": "The codex preset",
+            "changes": true
+          },
+          {
+            "name": "cursor",
+            "description": "The cursor preset",
+            "changes": true
+          },
+          {
+            "name": "rounded",
+            "description": "The rounded preset",
+            "changes": true
+          },
+          {
+            "name": "slanted",
+            "description": "The slanted preset",
+            "changes": true
+          },
+          {
+            "name": "retro",
+            "description": "The retro preset",
+            "changes": true
+          },
+          {
+            "name": "dots",
+            "description": "The dots preset",
+            "changes": true
+          },
+          {
+            "name": "emoji",
+            "description": "The emoji preset",
+            "changes": true
+          },
+          {
+            "name": "mono",
+            "description": "The mono preset",
+            "changes": true
+          },
+          {
+            "name": "full",
+            "description": "The full preset",
+            "changes": true
+          },
+          {
+            "name": "command",
+            "description": "Run the command in statusline.json",
+            "changes": true
+          },
+          {
+            "name": "from-claude",
+            "description": "Use Claude Code's status line",
+            "changes": true
+          },
+          {
+            "name": "from-cursor",
+            "description": "Use the Cursor CLI's status line",
+            "changes": true
+          },
+          {
+            "name": "from-codex",
+            "description": "Use the Codex status_line items",
+            "changes": true
+          },
+          {
+            "name": "off",
+            "description": "Show pi's default footer",
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "statusline.json",
+      "description": "The project file wins per key and applies in a trusted project; /statusline writes here.",
+      "location": {
+        "kind": "file",
+        "path": "ext/statusline.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "command",
+              "claude",
+              "cursor",
+              "codex",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "Draws the segments natively",
+              "Runs command with session JSON on stdin",
+              "The statusLine command of Claude Code",
+              "The statusLine command of the Cursor CLI",
+              "The Codex [tui] status_line items",
+              "pi's default footer"
+            ],
+            "title": "Source",
+            "description": "Where the status line comes from; an unknown type shows pi's footer.",
+            "default": "builtin"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "stacked",
+              "minimal",
+              "pi-rust",
+              "pi",
+              "pills",
+              "powerline",
+              "claude",
+              "codex",
+              "cursor",
+              "rounded",
+              "slanted",
+              "retro",
+              "dots",
+              "emoji",
+              "mono",
+              "full"
+            ],
+            "title": "Preset",
+            "description": "Default shape, palette, icons, and segments of a builtin line.",
+            "default": "minimal"
+          },
+          "chip": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "block",
+              "rounded",
+              "powerline",
+              "slanted",
+              "brackets",
+              "dot",
+              "pills"
+            ],
+            "title": "Pill shape",
+            "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "block",
+              "rounded",
+              "powerline",
+              "slanted",
+              "brackets",
+              "dot",
+              "pills"
+            ],
+            "title": "Pill shape",
+            "description": "Old name of chip, read when chip is absent.",
+            "deprecated": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "terminal",
+              "pi-rust",
+              "pi",
+              "claude",
+              "codex",
+              "cursor",
+              "dracula",
+              "ghostty",
+              "darcula-islands",
+              "nord",
+              "catppuccin",
+              "gruvbox",
+              "tokyo-night",
+              "solarized",
+              "rose-pine",
+              "monokai",
+              "one-dark",
+              "mono",
+              "ocean",
+              "forest",
+              "sunset",
+              "pastel",
+              "high-contrast",
+              "paper"
+            ],
+            "title": "Palette",
+            "description": "terminal follows the pi theme; the preset's without it."
+          },
+          "icons": {
+            "type": "string",
+            "enum": [
+              "unicode",
+              "nerd",
+              "emoji",
+              "none"
+            ],
+            "title": "Icons",
+            "description": "nerd needs a Nerd Font; the preset's without it."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "spread",
+              "compact",
+              "stacked"
+            ],
+            "x-enumDescriptions": [
+              "fill pushes the rest to the right",
+              "No flexible gaps",
+              "fill starts a new line"
+            ],
+            "title": "Alignment",
+            "default": "spread"
+          },
+          "fastModeDisplay": {
+            "type": "string",
+            "enum": [
+              "active",
+              "available",
+              "hidden"
+            ],
+            "x-enumDescriptions": [
+              "Only while Fast Mode is on",
+              "Whenever Fast Mode is available",
+              "Never"
+            ],
+            "title": "Fast Mode badge",
+            "default": "active"
+          },
+          "segments": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "cwd",
+                              "dir",
+                              "project",
+                              "branch",
+                              "session",
+                              "sessionId",
+                              "model",
+                              "modelWithReasoning",
+                              "provider",
+                              "thinking",
+                              "fastMode",
+                              "tokens",
+                              "tokensIn",
+                              "tokensOut",
+                              "tokensUsed",
+                              "cache",
+                              "cacheHit",
+                              "cost",
+                              "context",
+                              "contextUsed",
+                              "contextRemaining",
+                              "contextWindow",
+                              "contextBar",
+                              "contextTokens",
+                              "contextHeadroom",
+                              "usage",
+                              "usageReset",
+                              "version",
+                              "runState",
+                              "time",
+                              "user",
+                              "host",
+                              "logo",
+                              "fill"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "current-dir",
+                              "project-name",
+                              "git-branch",
+                              "thread-title",
+                              "session-name",
+                              "session-id",
+                              "thread-id",
+                              "model-with-reasoning",
+                              "reasoning",
+                              "fast-mode",
+                              "total-input-tokens",
+                              "total-output-tokens",
+                              "used-tokens",
+                              "context-used",
+                              "context-remaining",
+                              "context-window-size",
+                              "context-tokens",
+                              "context-headroom",
+                              "tokensRemaining",
+                              "codex-version",
+                              "run-state"
+                            ],
+                            "title": "Codex name",
+                            "description": "A Codex status_line item name"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "segment": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "cwd",
+                                  "dir",
+                                  "project",
+                                  "branch",
+                                  "session",
+                                  "sessionId",
+                                  "model",
+                                  "modelWithReasoning",
+                                  "provider",
+                                  "thinking",
+                                  "fastMode",
+                                  "tokens",
+                                  "tokensIn",
+                                  "tokensOut",
+                                  "tokensUsed",
+                                  "cache",
+                                  "cacheHit",
+                                  "cost",
+                                  "context",
+                                  "contextUsed",
+                                  "contextRemaining",
+                                  "contextWindow",
+                                  "contextBar",
+                                  "contextTokens",
+                                  "contextHeadroom",
+                                  "usage",
+                                  "usageReset",
+                                  "version",
+                                  "runState",
+                                  "time",
+                                  "user",
+                                  "host",
+                                  "logo",
+                                  "fill"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "current-dir",
+                                  "project-name",
+                                  "git-branch",
+                                  "thread-title",
+                                  "session-name",
+                                  "session-id",
+                                  "thread-id",
+                                  "model-with-reasoning",
+                                  "reasoning",
+                                  "fast-mode",
+                                  "total-input-tokens",
+                                  "total-output-tokens",
+                                  "used-tokens",
+                                  "context-used",
+                                  "context-remaining",
+                                  "context-window-size",
+                                  "context-tokens",
+                                  "context-headroom",
+                                  "tokensRemaining",
+                                  "codex-version",
+                                  "run-state"
+                                ],
+                                "title": "Codex name",
+                                "description": "A Codex status_line item name"
+                              }
+                            ]
+                          },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-fA-F]{6}$",
+                                "title": "Hex color",
+                                "description": "#rrggbb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Color",
+                            "description": "Text color on text-only shapes, fill on filled ones."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "title": "Icon",
+                            "description": "Replaces the segment icon; empty hides it.",
+                            "examples": [
+                              "◆"
+                            ]
+                          },
+                          "foreground": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Text color"
+                          },
+                          "background": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Fill color"
+                          }
+                        },
+                        "title": "Segment badge",
+                        "required": [
+                          "segment"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "title": "Text",
+                            "examples": [
+                              "λ"
+                            ]
+                          },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-fA-F]{6}$",
+                                "title": "Hex color",
+                                "description": "#rrggbb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Color",
+                            "description": "Text color on text-only shapes, fill on filled ones."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "title": "Icon",
+                            "description": "Replaces the segment icon; empty hides it.",
+                            "examples": [
+                              "◆"
+                            ]
+                          },
+                          "foreground": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Text color"
+                          },
+                          "background": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Fill color"
+                          }
+                        },
+                        "title": "Text badge",
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "title": "Rows"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cwd",
+                            "dir",
+                            "project",
+                            "branch",
+                            "session",
+                            "sessionId",
+                            "model",
+                            "modelWithReasoning",
+                            "provider",
+                            "thinking",
+                            "fastMode",
+                            "tokens",
+                            "tokensIn",
+                            "tokensOut",
+                            "tokensUsed",
+                            "cache",
+                            "cacheHit",
+                            "cost",
+                            "context",
+                            "contextUsed",
+                            "contextRemaining",
+                            "contextWindow",
+                            "contextBar",
+                            "contextTokens",
+                            "contextHeadroom",
+                            "usage",
+                            "usageReset",
+                            "version",
+                            "runState",
+                            "time",
+                            "user",
+                            "host",
+                            "logo",
+                            "fill"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "current-dir",
+                            "project-name",
+                            "git-branch",
+                            "thread-title",
+                            "session-name",
+                            "session-id",
+                            "thread-id",
+                            "model-with-reasoning",
+                            "reasoning",
+                            "fast-mode",
+                            "total-input-tokens",
+                            "total-output-tokens",
+                            "used-tokens",
+                            "context-used",
+                            "context-remaining",
+                            "context-window-size",
+                            "context-tokens",
+                            "context-headroom",
+                            "tokensRemaining",
+                            "codex-version",
+                            "run-state"
+                          ],
+                          "title": "Codex name",
+                          "description": "A Codex status_line item name"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "segment": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "cwd",
+                                "dir",
+                                "project",
+                                "branch",
+                                "session",
+                                "sessionId",
+                                "model",
+                                "modelWithReasoning",
+                                "provider",
+                                "thinking",
+                                "fastMode",
+                                "tokens",
+                                "tokensIn",
+                                "tokensOut",
+                                "tokensUsed",
+                                "cache",
+                                "cacheHit",
+                                "cost",
+                                "context",
+                                "contextUsed",
+                                "contextRemaining",
+                                "contextWindow",
+                                "contextBar",
+                                "contextTokens",
+                                "contextHeadroom",
+                                "usage",
+                                "usageReset",
+                                "version",
+                                "runState",
+                                "time",
+                                "user",
+                                "host",
+                                "logo",
+                                "fill"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "current-dir",
+                                "project-name",
+                                "git-branch",
+                                "thread-title",
+                                "session-name",
+                                "session-id",
+                                "thread-id",
+                                "model-with-reasoning",
+                                "reasoning",
+                                "fast-mode",
+                                "total-input-tokens",
+                                "total-output-tokens",
+                                "used-tokens",
+                                "context-used",
+                                "context-remaining",
+                                "context-window-size",
+                                "context-tokens",
+                                "context-headroom",
+                                "tokensRemaining",
+                                "codex-version",
+                                "run-state"
+                              ],
+                              "title": "Codex name",
+                              "description": "A Codex status_line item name"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "title": "Hex color",
+                              "description": "#rrggbb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Color",
+                          "description": "Text color on text-only shapes, fill on filled ones."
+                        },
+                        "icon": {
+                          "type": "string",
+                          "title": "Icon",
+                          "description": "Replaces the segment icon; empty hides it.",
+                          "examples": [
+                            "◆"
+                          ]
+                        },
+                        "foreground": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Text color"
+                        },
+                        "background": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Fill color"
+                        }
+                      },
+                      "title": "Segment badge",
+                      "required": [
+                        "segment"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "title": "Text",
+                          "examples": [
+                            "λ"
+                          ]
+                        },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "title": "Hex color",
+                              "description": "#rrggbb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Color",
+                          "description": "Text color on text-only shapes, fill on filled ones."
+                        },
+                        "icon": {
+                          "type": "string",
+                          "title": "Icon",
+                          "description": "Replaces the segment icon; empty hides it.",
+                          "examples": [
+                            "◆"
+                          ]
+                        },
+                        "foreground": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Text color"
+                        },
+                        "background": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Fill color"
+                        }
+                      },
+                      "title": "Text badge",
+                      "required": [
+                        "text"
+                      ]
+                    }
+                  ]
+                },
+                "title": "One row"
+              }
+            ],
+            "title": "Modules",
+            "description": "Rows of segments, or one row; the preset's without it.",
+            "examples": [
+              [
+                [
+                  {
+                    "segment": "model",
+                    "foreground": "text",
+                    "background": "#245a81"
+                  },
+                  "thinking",
+                  "fill",
+                  "contextBar"
+                ],
+                [
+                  "dir",
+                  "git-branch",
+                  {
+                    "text": "λ",
+                    "color": "accent"
+                  }
+                ]
+              ]
+            ]
+          },
+          "separator": {
+            "type": "string",
+            "title": "Separator",
+            "description": "Text between segments; the preset's or the shape's without it.",
+            "examples": [
+              " · "
+            ]
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "accent",
+                    "text",
+                    "muted",
+                    "dim",
+                    "success",
+                    "warning",
+                    "error",
+                    "border",
+                    "borderAccent",
+                    "borderMuted"
+                  ],
+                  "title": "Theme token"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "title": "Hex color",
+                  "description": "#rrggbb",
+                  "examples": [
+                    "#245a81"
+                  ]
+                }
+              ]
+            },
+            "title": "Segment colors",
+            "description": "A segment name to its color; per-badge foreground and background win.",
+            "examples": [
+              {
+                "model": "accent",
+                "cost": "#e5c07b"
+              }
+            ]
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Left padding",
+            "description": "Spaces before the status line.",
+            "default": 0
+          },
+          "command": {
+            "type": "string",
+            "title": "Command",
+            "description": "The shell command of the command type; a project sets it only when trusted.",
+            "examples": [
+              "~/.pi/agent/statusline.sh"
+            ]
+          },
+          "refreshInterval": {
+            "type": "number",
+            "minimum": 1,
+            "title": "Refresh seconds",
+            "description": "Also reruns a command on this interval.",
+            "examples": [
+              5
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "legacy",
+      "title": "Old statusLine setting",
+      "description": "Read only when neither statusline.json exists; command comes from the global settings.json only.",
+      "location": {
+        "kind": "setting",
+        "key": "statusLine"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "builtin",
+              "command",
+              "claude",
+              "cursor",
+              "codex",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "Draws the segments natively",
+              "Runs command with session JSON on stdin",
+              "The statusLine command of Claude Code",
+              "The statusLine command of the Cursor CLI",
+              "The Codex [tui] status_line items",
+              "pi's default footer"
+            ],
+            "title": "Source",
+            "description": "Where the status line comes from; an unknown type shows pi's footer.",
+            "default": "builtin"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "stacked",
+              "minimal",
+              "pi-rust",
+              "pi",
+              "pills",
+              "powerline",
+              "claude",
+              "codex",
+              "cursor",
+              "rounded",
+              "slanted",
+              "retro",
+              "dots",
+              "emoji",
+              "mono",
+              "full"
+            ],
+            "title": "Preset",
+            "description": "Default shape, palette, icons, and segments of a builtin line.",
+            "default": "minimal"
+          },
+          "chip": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "block",
+              "rounded",
+              "powerline",
+              "slanted",
+              "brackets",
+              "dot",
+              "pills"
+            ],
+            "title": "Pill shape",
+            "description": "Rounded, slanted, and powerline need a Nerd Font; the preset's without it."
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "block",
+              "rounded",
+              "powerline",
+              "slanted",
+              "brackets",
+              "dot",
+              "pills"
+            ],
+            "title": "Pill shape",
+            "description": "Old name of chip, read when chip is absent.",
+            "deprecated": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "terminal",
+              "pi-rust",
+              "pi",
+              "claude",
+              "codex",
+              "cursor",
+              "dracula",
+              "ghostty",
+              "darcula-islands",
+              "nord",
+              "catppuccin",
+              "gruvbox",
+              "tokyo-night",
+              "solarized",
+              "rose-pine",
+              "monokai",
+              "one-dark",
+              "mono",
+              "ocean",
+              "forest",
+              "sunset",
+              "pastel",
+              "high-contrast",
+              "paper"
+            ],
+            "title": "Palette",
+            "description": "terminal follows the pi theme; the preset's without it."
+          },
+          "icons": {
+            "type": "string",
+            "enum": [
+              "unicode",
+              "nerd",
+              "emoji",
+              "none"
+            ],
+            "title": "Icons",
+            "description": "nerd needs a Nerd Font; the preset's without it."
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "spread",
+              "compact",
+              "stacked"
+            ],
+            "x-enumDescriptions": [
+              "fill pushes the rest to the right",
+              "No flexible gaps",
+              "fill starts a new line"
+            ],
+            "title": "Alignment",
+            "default": "spread"
+          },
+          "fastModeDisplay": {
+            "type": "string",
+            "enum": [
+              "active",
+              "available",
+              "hidden"
+            ],
+            "x-enumDescriptions": [
+              "Only while Fast Mode is on",
+              "Whenever Fast Mode is available",
+              "Never"
+            ],
+            "title": "Fast Mode badge",
+            "default": "active"
+          },
+          "segments": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "cwd",
+                              "dir",
+                              "project",
+                              "branch",
+                              "session",
+                              "sessionId",
+                              "model",
+                              "modelWithReasoning",
+                              "provider",
+                              "thinking",
+                              "fastMode",
+                              "tokens",
+                              "tokensIn",
+                              "tokensOut",
+                              "tokensUsed",
+                              "cache",
+                              "cacheHit",
+                              "cost",
+                              "context",
+                              "contextUsed",
+                              "contextRemaining",
+                              "contextWindow",
+                              "contextBar",
+                              "contextTokens",
+                              "contextHeadroom",
+                              "usage",
+                              "usageReset",
+                              "version",
+                              "runState",
+                              "time",
+                              "user",
+                              "host",
+                              "logo",
+                              "fill"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "current-dir",
+                              "project-name",
+                              "git-branch",
+                              "thread-title",
+                              "session-name",
+                              "session-id",
+                              "thread-id",
+                              "model-with-reasoning",
+                              "reasoning",
+                              "fast-mode",
+                              "total-input-tokens",
+                              "total-output-tokens",
+                              "used-tokens",
+                              "context-used",
+                              "context-remaining",
+                              "context-window-size",
+                              "context-tokens",
+                              "context-headroom",
+                              "tokensRemaining",
+                              "codex-version",
+                              "run-state"
+                            ],
+                            "title": "Codex name",
+                            "description": "A Codex status_line item name"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "segment": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "cwd",
+                                  "dir",
+                                  "project",
+                                  "branch",
+                                  "session",
+                                  "sessionId",
+                                  "model",
+                                  "modelWithReasoning",
+                                  "provider",
+                                  "thinking",
+                                  "fastMode",
+                                  "tokens",
+                                  "tokensIn",
+                                  "tokensOut",
+                                  "tokensUsed",
+                                  "cache",
+                                  "cacheHit",
+                                  "cost",
+                                  "context",
+                                  "contextUsed",
+                                  "contextRemaining",
+                                  "contextWindow",
+                                  "contextBar",
+                                  "contextTokens",
+                                  "contextHeadroom",
+                                  "usage",
+                                  "usageReset",
+                                  "version",
+                                  "runState",
+                                  "time",
+                                  "user",
+                                  "host",
+                                  "logo",
+                                  "fill"
+                                ]
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "current-dir",
+                                  "project-name",
+                                  "git-branch",
+                                  "thread-title",
+                                  "session-name",
+                                  "session-id",
+                                  "thread-id",
+                                  "model-with-reasoning",
+                                  "reasoning",
+                                  "fast-mode",
+                                  "total-input-tokens",
+                                  "total-output-tokens",
+                                  "used-tokens",
+                                  "context-used",
+                                  "context-remaining",
+                                  "context-window-size",
+                                  "context-tokens",
+                                  "context-headroom",
+                                  "tokensRemaining",
+                                  "codex-version",
+                                  "run-state"
+                                ],
+                                "title": "Codex name",
+                                "description": "A Codex status_line item name"
+                              }
+                            ]
+                          },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-fA-F]{6}$",
+                                "title": "Hex color",
+                                "description": "#rrggbb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Color",
+                            "description": "Text color on text-only shapes, fill on filled ones."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "title": "Icon",
+                            "description": "Replaces the segment icon; empty hides it.",
+                            "examples": [
+                              "◆"
+                            ]
+                          },
+                          "foreground": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Text color"
+                          },
+                          "background": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Fill color"
+                          }
+                        },
+                        "title": "Segment badge",
+                        "required": [
+                          "segment"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "title": "Text",
+                            "examples": [
+                              "λ"
+                            ]
+                          },
+                          "color": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#[0-9a-fA-F]{6}$",
+                                "title": "Hex color",
+                                "description": "#rrggbb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Color",
+                            "description": "Text color on text-only shapes, fill on filled ones."
+                          },
+                          "icon": {
+                            "type": "string",
+                            "title": "Icon",
+                            "description": "Replaces the segment icon; empty hides it.",
+                            "examples": [
+                              "◆"
+                            ]
+                          },
+                          "foreground": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Text color"
+                          },
+                          "background": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "accent",
+                                  "text",
+                                  "muted",
+                                  "dim",
+                                  "success",
+                                  "warning",
+                                  "error",
+                                  "border",
+                                  "borderAccent",
+                                  "borderMuted"
+                                ],
+                                "title": "Theme token"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                                "title": "Hex color",
+                                "description": "#rrggbb or #rgb",
+                                "examples": [
+                                  "#245a81"
+                                ]
+                              }
+                            ],
+                            "title": "Fill color"
+                          }
+                        },
+                        "title": "Text badge",
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "title": "Rows"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cwd",
+                            "dir",
+                            "project",
+                            "branch",
+                            "session",
+                            "sessionId",
+                            "model",
+                            "modelWithReasoning",
+                            "provider",
+                            "thinking",
+                            "fastMode",
+                            "tokens",
+                            "tokensIn",
+                            "tokensOut",
+                            "tokensUsed",
+                            "cache",
+                            "cacheHit",
+                            "cost",
+                            "context",
+                            "contextUsed",
+                            "contextRemaining",
+                            "contextWindow",
+                            "contextBar",
+                            "contextTokens",
+                            "contextHeadroom",
+                            "usage",
+                            "usageReset",
+                            "version",
+                            "runState",
+                            "time",
+                            "user",
+                            "host",
+                            "logo",
+                            "fill"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "current-dir",
+                            "project-name",
+                            "git-branch",
+                            "thread-title",
+                            "session-name",
+                            "session-id",
+                            "thread-id",
+                            "model-with-reasoning",
+                            "reasoning",
+                            "fast-mode",
+                            "total-input-tokens",
+                            "total-output-tokens",
+                            "used-tokens",
+                            "context-used",
+                            "context-remaining",
+                            "context-window-size",
+                            "context-tokens",
+                            "context-headroom",
+                            "tokensRemaining",
+                            "codex-version",
+                            "run-state"
+                          ],
+                          "title": "Codex name",
+                          "description": "A Codex status_line item name"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "segment": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "cwd",
+                                "dir",
+                                "project",
+                                "branch",
+                                "session",
+                                "sessionId",
+                                "model",
+                                "modelWithReasoning",
+                                "provider",
+                                "thinking",
+                                "fastMode",
+                                "tokens",
+                                "tokensIn",
+                                "tokensOut",
+                                "tokensUsed",
+                                "cache",
+                                "cacheHit",
+                                "cost",
+                                "context",
+                                "contextUsed",
+                                "contextRemaining",
+                                "contextWindow",
+                                "contextBar",
+                                "contextTokens",
+                                "contextHeadroom",
+                                "usage",
+                                "usageReset",
+                                "version",
+                                "runState",
+                                "time",
+                                "user",
+                                "host",
+                                "logo",
+                                "fill"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "current-dir",
+                                "project-name",
+                                "git-branch",
+                                "thread-title",
+                                "session-name",
+                                "session-id",
+                                "thread-id",
+                                "model-with-reasoning",
+                                "reasoning",
+                                "fast-mode",
+                                "total-input-tokens",
+                                "total-output-tokens",
+                                "used-tokens",
+                                "context-used",
+                                "context-remaining",
+                                "context-window-size",
+                                "context-tokens",
+                                "context-headroom",
+                                "tokensRemaining",
+                                "codex-version",
+                                "run-state"
+                              ],
+                              "title": "Codex name",
+                              "description": "A Codex status_line item name"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "title": "Hex color",
+                              "description": "#rrggbb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Color",
+                          "description": "Text color on text-only shapes, fill on filled ones."
+                        },
+                        "icon": {
+                          "type": "string",
+                          "title": "Icon",
+                          "description": "Replaces the segment icon; empty hides it.",
+                          "examples": [
+                            "◆"
+                          ]
+                        },
+                        "foreground": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Text color"
+                        },
+                        "background": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Fill color"
+                        }
+                      },
+                      "title": "Segment badge",
+                      "required": [
+                        "segment"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "title": "Text",
+                          "examples": [
+                            "λ"
+                          ]
+                        },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#[0-9a-fA-F]{6}$",
+                              "title": "Hex color",
+                              "description": "#rrggbb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Color",
+                          "description": "Text color on text-only shapes, fill on filled ones."
+                        },
+                        "icon": {
+                          "type": "string",
+                          "title": "Icon",
+                          "description": "Replaces the segment icon; empty hides it.",
+                          "examples": [
+                            "◆"
+                          ]
+                        },
+                        "foreground": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Text color"
+                        },
+                        "background": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "accent",
+                                "text",
+                                "muted",
+                                "dim",
+                                "success",
+                                "warning",
+                                "error",
+                                "border",
+                                "borderAccent",
+                                "borderMuted"
+                              ],
+                              "title": "Theme token"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
+                              "title": "Hex color",
+                              "description": "#rrggbb or #rgb",
+                              "examples": [
+                                "#245a81"
+                              ]
+                            }
+                          ],
+                          "title": "Fill color"
+                        }
+                      },
+                      "title": "Text badge",
+                      "required": [
+                        "text"
+                      ]
+                    }
+                  ]
+                },
+                "title": "One row"
+              }
+            ],
+            "title": "Modules",
+            "description": "Rows of segments, or one row; the preset's without it.",
+            "examples": [
+              [
+                [
+                  {
+                    "segment": "model",
+                    "foreground": "text",
+                    "background": "#245a81"
+                  },
+                  "thinking",
+                  "fill",
+                  "contextBar"
+                ],
+                [
+                  "dir",
+                  "git-branch",
+                  {
+                    "text": "λ",
+                    "color": "accent"
+                  }
+                ]
+              ]
+            ]
+          },
+          "separator": {
+            "type": "string",
+            "title": "Separator",
+            "description": "Text between segments; the preset's or the shape's without it.",
+            "examples": [
+              " · "
+            ]
+          },
+          "colors": {
+            "type": "object",
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "accent",
+                    "text",
+                    "muted",
+                    "dim",
+                    "success",
+                    "warning",
+                    "error",
+                    "border",
+                    "borderAccent",
+                    "borderMuted"
+                  ],
+                  "title": "Theme token"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "title": "Hex color",
+                  "description": "#rrggbb",
+                  "examples": [
+                    "#245a81"
+                  ]
+                }
+              ]
+            },
+            "title": "Segment colors",
+            "description": "A segment name to its color; per-badge foreground and background win.",
+            "examples": [
+              {
+                "model": "accent",
+                "cost": "#e5c07b"
+              }
+            ]
+          },
+          "padding": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 40,
+            "title": "Left padding",
+            "description": "Spaces before the status line.",
+            "default": 0
+          },
+          "command": {
+            "type": "string",
+            "title": "Command",
+            "description": "The shell command of the command type; a project sets it only when trusted.",
+            "examples": [
+              "~/.pi/agent/statusline.sh"
+            ]
+          },
+          "refreshInterval": {
+            "type": "number",
+            "minimum": 1,
+            "title": "Refresh seconds",
+            "description": "Also reruns a command on this interval.",
+            "examples": [
+              5
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

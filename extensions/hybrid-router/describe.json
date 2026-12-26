@@ -1,0 +1,72 @@
+{
+  "usages": [
+    [
+      "hybrid",
+      {
+        "subcommands": [
+          {
+            "name": "status",
+            "description": "Show the models and the load per core"
+          },
+          {
+            "name": "off",
+            "description": "Remove the config and hybrid/auto",
+            "changes": true
+          }
+        ],
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "hybrid-router.json",
+      "description": "/hybrid writes this file. pi reads it at start, so restart pi after a change.",
+      "location": {
+        "kind": "file",
+        "path": "ext/hybrid-router.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "local": {
+            "type": "string",
+            "pattern": "^[^/]+/.+$",
+            "minLength": 3,
+            "title": "Local model",
+            "description": "A chat model with a classifier of the same provider and id; it answers simple prompts.",
+            "x-suggest": "model",
+            "examples": [
+              "llama.cpp/unsloth/Qwen3.8-27B-GGUF:Q4_K_M"
+            ]
+          },
+          "remote": {
+            "type": "string",
+            "pattern": "^[^/]+/.+$",
+            "minLength": 3,
+            "title": "Remote model",
+            "description": "The model for complex prompts and for all prompts while the machine is busy.",
+            "x-suggest": "model",
+            "examples": [
+              "zai/glm-5.3"
+            ]
+          },
+          "busyLoadPerCore": {
+            "type": "number",
+            "title": "Busy load per core",
+            "description": "Above this 1-minute load average per core, prompts skip the classifier and go to the remote model.",
+            "default": 0.8
+          }
+        },
+        "required": [
+          "local",
+          "remote"
+        ]
+      }
+    }
+  ]
+}

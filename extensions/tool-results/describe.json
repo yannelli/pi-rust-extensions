@@ -1,0 +1,503 @@
+{
+  "usages": [
+    [
+      "tool-results",
+      {
+        "subcommands": [
+          {
+            "name": "status",
+            "description": "Settings and rules in effect"
+          },
+          {
+            "name": "preview",
+            "description": "The last result after the transforms"
+          },
+          {
+            "name": "stats",
+            "description": "Characters saved per tool"
+          },
+          {
+            "name": "list",
+            "description": "Stored results, newest first"
+          },
+          {
+            "name": "purge",
+            "description": "Remove stored results",
+            "args": [
+              {
+                "name": "result_id",
+                "description": "One stored result, such as tr-1a2b3c4d",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "subcommands": [
+              {
+                "name": "session",
+                "description": "The stored results of this session"
+              },
+              {
+                "name": "all",
+                "description": "Every stored result"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "reset",
+            "description": "Clear the saved stats",
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "tool-results.json",
+      "description": "The panel writes the global file. A trusted project file merges over it.",
+      "location": {
+        "kind": "file",
+        "path": "ext/tool-results.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Turns every transform on or off.",
+            "default": true
+          },
+          "dryRun": {
+            "type": "boolean",
+            "title": "Dry run",
+            "description": "Measures the savings without changing results.",
+            "default": false
+          },
+          "defaultRules": {
+            "type": "boolean",
+            "title": "Built-in read rule",
+            "description": "Leaves read output to large-result storage only.",
+            "default": true
+          },
+          "errors": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "all",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "Cleanup steps only",
+              "Every transform",
+              "Unchanged"
+            ],
+            "title": "Error results",
+            "description": "What applies to results with isError.",
+            "default": "clean"
+          },
+          "ansi": {
+            "type": "boolean",
+            "title": "Strip ANSI escapes",
+            "description": "Removes terminal color and cursor codes.",
+            "default": true
+          },
+          "progress": {
+            "type": "boolean",
+            "title": "Progress bars",
+            "description": "Removes progress bars and spinners.",
+            "default": true
+          },
+          "control": {
+            "type": "boolean",
+            "title": "Control characters",
+            "description": "Removes control characters.",
+            "default": true
+          },
+          "whitespace": {
+            "type": "boolean",
+            "title": "Trailing whitespace",
+            "description": "Removes trailing spaces and runs of blank lines.",
+            "default": true
+          },
+          "collapseSpaces": {
+            "type": "boolean",
+            "title": "Collapse inner spaces",
+            "description": "Collapses runs of spaces inside lines.",
+            "default": false
+          },
+          "dedupe": {
+            "type": "boolean",
+            "title": "Collapse repeated lines",
+            "description": "Collapses runs of the same line.",
+            "default": true
+          },
+          "dedupeMin": {
+            "type": "integer",
+            "minimum": 2,
+            "title": "Repeats before collapsing",
+            "description": "Repeats a line needs before it collapses.",
+            "default": 3
+          },
+          "base64": {
+            "type": "boolean",
+            "title": "Elide base64",
+            "description": "Elides base64 blobs and data URIs.",
+            "default": true
+          },
+          "base64Min": {
+            "type": "integer",
+            "minimum": 16,
+            "title": "Minimum blob length",
+            "description": "Characters a blob needs before it is elided.",
+            "default": 256
+          },
+          "stackTraces": {
+            "type": "boolean",
+            "title": "Fold stack traces",
+            "description": "Folds the middle frames of long stack traces.",
+            "default": true
+          },
+          "stackMaxFrames": {
+            "type": "integer",
+            "minimum": 2,
+            "title": "Frames per trace",
+            "description": "Frames a folded trace keeps.",
+            "default": 30
+          },
+          "longLines": {
+            "type": "boolean",
+            "title": "Clip long lines",
+            "description": "Clips lines longer than the limit.",
+            "default": true
+          },
+          "longLineChars": {
+            "type": "integer",
+            "minimum": 80,
+            "title": "Line length limit",
+            "description": "Characters a line keeps before it is clipped.",
+            "default": 2000
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "toon",
+                  "compact",
+                  "stripped",
+                  "table",
+                  "off"
+                ],
+                "x-enumDescriptions": [
+                  "Token-oriented object notation",
+                  "Minified",
+                  "Minified, without null and empty fields",
+                  "CSV for arrays of objects with one key set, else minified",
+                  "Unchanged"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "csv"
+                ],
+                "title": "Alias",
+                "description": "Old name of table",
+                "deprecated": true
+              }
+            ],
+            "title": "JSON format",
+            "description": "What a JSON result becomes.",
+            "default": "toon"
+          },
+          "jsonStrip": {
+            "type": "boolean",
+            "title": "Drop empty fields",
+            "description": "Drops null and empty fields before any format.",
+            "default": false
+          },
+          "jsonDropDefaults": {
+            "type": "boolean",
+            "title": "Drop false and 0",
+            "description": "With stripping, also drops false and 0.",
+            "default": false
+          },
+          "truncate": {
+            "type": "boolean",
+            "title": "Store large results",
+            "description": "Stores large results behind tool_result_get.",
+            "default": true
+          },
+          "threshold": {
+            "type": "integer",
+            "minimum": 500,
+            "title": "Threshold characters",
+            "description": "Characters before a result is stored.",
+            "default": 20000
+          },
+          "headChars": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Preview head characters",
+            "description": "Characters of the stored result shown at the start.",
+            "default": 4000
+          },
+          "tailChars": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Preview tail characters",
+            "description": "Characters of the stored result shown at the end.",
+            "default": 2000
+          },
+          "keepElided": {
+            "type": "boolean",
+            "title": "Store elided results",
+            "description": "Stores results that lost content to eliding or clipping.",
+            "default": true
+          },
+          "contextChars": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Search context characters",
+            "description": "Default context around a tool_result_get search match.",
+            "default": 200
+          },
+          "maxMatches": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Search matches",
+            "description": "Default number of search matches tool_result_get returns.",
+            "default": 20
+          },
+          "expandOriginal": {
+            "type": "boolean",
+            "title": "Show full result",
+            "description": "Stores every changed result and shows it in an expanded row.",
+            "default": true
+          },
+          "expandedMaxHeight": {
+            "type": "integer",
+            "minimum": 3,
+            "title": "Expanded height",
+            "description": "Lines of the expanded view.",
+            "default": 30
+          },
+          "embedOriginal": {
+            "type": "boolean",
+            "title": "Embed in session",
+            "description": "Also keeps the full text in the session file.",
+            "default": false
+          },
+          "retentionDays": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Retention days",
+            "description": "Days to keep stored results; 0 keeps them.",
+            "default": 30
+          },
+          "retentionMaxMb": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Store size limit",
+            "description": "Size limit of the store in MB; 0 sets none.",
+            "default": 1024
+          },
+          "keepWhileSessionExists": {
+            "type": "boolean",
+            "title": "Keep while session exists",
+            "description": "Results of an existing session file skip retentionDays.",
+            "default": true
+          },
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Turns every transform on or off."
+                },
+                "errors": {
+                  "type": "string",
+                  "enum": [
+                    "clean",
+                    "all",
+                    "off"
+                  ],
+                  "x-enumDescriptions": [
+                    "Cleanup steps only",
+                    "Every transform",
+                    "Unchanged"
+                  ],
+                  "title": "Error results",
+                  "description": "What applies to results with isError."
+                },
+                "ansi": {
+                  "type": "boolean",
+                  "title": "Strip ANSI escapes",
+                  "description": "Removes terminal color and cursor codes."
+                },
+                "progress": {
+                  "type": "boolean",
+                  "title": "Progress bars",
+                  "description": "Removes progress bars and spinners."
+                },
+                "control": {
+                  "type": "boolean",
+                  "title": "Control characters",
+                  "description": "Removes control characters."
+                },
+                "whitespace": {
+                  "type": "boolean",
+                  "title": "Trailing whitespace",
+                  "description": "Removes trailing spaces and runs of blank lines."
+                },
+                "collapseSpaces": {
+                  "type": "boolean",
+                  "title": "Collapse inner spaces",
+                  "description": "Collapses runs of spaces inside lines."
+                },
+                "dedupe": {
+                  "type": "boolean",
+                  "title": "Collapse repeated lines",
+                  "description": "Collapses runs of the same line."
+                },
+                "dedupeMin": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "title": "Repeats before collapsing",
+                  "description": "Repeats a line needs before it collapses."
+                },
+                "base64": {
+                  "type": "boolean",
+                  "title": "Elide base64",
+                  "description": "Elides base64 blobs and data URIs."
+                },
+                "base64Min": {
+                  "type": "integer",
+                  "minimum": 16,
+                  "title": "Minimum blob length",
+                  "description": "Characters a blob needs before it is elided."
+                },
+                "stackTraces": {
+                  "type": "boolean",
+                  "title": "Fold stack traces",
+                  "description": "Folds the middle frames of long stack traces."
+                },
+                "stackMaxFrames": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "title": "Frames per trace",
+                  "description": "Frames a folded trace keeps."
+                },
+                "longLines": {
+                  "type": "boolean",
+                  "title": "Clip long lines",
+                  "description": "Clips lines longer than the limit."
+                },
+                "longLineChars": {
+                  "type": "integer",
+                  "minimum": 80,
+                  "title": "Line length limit",
+                  "description": "Characters a line keeps before it is clipped."
+                },
+                "json": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "toon",
+                        "compact",
+                        "stripped",
+                        "table",
+                        "off"
+                      ],
+                      "x-enumDescriptions": [
+                        "Token-oriented object notation",
+                        "Minified",
+                        "Minified, without null and empty fields",
+                        "CSV for arrays of objects with one key set, else minified",
+                        "Unchanged"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "csv"
+                      ],
+                      "title": "Alias",
+                      "description": "Old name of table",
+                      "deprecated": true
+                    }
+                  ],
+                  "title": "JSON format",
+                  "description": "What a JSON result becomes."
+                },
+                "jsonStrip": {
+                  "type": "boolean",
+                  "title": "Drop empty fields",
+                  "description": "Drops null and empty fields before any format."
+                },
+                "jsonDropDefaults": {
+                  "type": "boolean",
+                  "title": "Drop false and 0",
+                  "description": "With stripping, also drops false and 0."
+                },
+                "truncate": {
+                  "type": "boolean",
+                  "title": "Store large results",
+                  "description": "Stores large results behind tool_result_get."
+                },
+                "threshold": {
+                  "type": "integer",
+                  "minimum": 500,
+                  "title": "Threshold characters",
+                  "description": "Characters before a result is stored."
+                },
+                "headChars": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "title": "Preview head characters",
+                  "description": "Characters of the stored result shown at the start."
+                },
+                "tailChars": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "title": "Preview tail characters",
+                  "description": "Characters of the stored result shown at the end."
+                },
+                "keepElided": {
+                  "type": "boolean",
+                  "title": "Store elided results",
+                  "description": "Stores results that lost content to eliding or clipping."
+                }
+              }
+            },
+            "title": "Per-tool rules",
+            "description": "A tool name or glob with * and ? to the keys it sets; later rules win.",
+            "examples": [
+              {
+                "bash": {
+                  "threshold": 40000
+                },
+                "mcp__*": {
+                  "json": "table"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "reload": "/tool-results status"
+    }
+  ]
+}

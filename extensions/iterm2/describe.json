@@ -1,0 +1,173 @@
+{
+  "usages": [
+    [
+      "terminal-setup",
+      {
+        "changes": true
+      }
+    ],
+    [
+      "iterm2",
+      {
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "description": "Project keys win. /iterm2 writes the global file. A change applies after /reload.",
+      "location": {
+        "kind": "file",
+        "path": "ext/iterm2.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "false turns every feature off.",
+            "default": true
+          },
+          "tabColor": {
+            "type": "boolean",
+            "title": "Tab color",
+            "description": "Color the tab by agent state.",
+            "default": true
+          },
+          "badge": {
+            "type": "boolean",
+            "title": "Badge",
+            "description": "Show the session name as a badge.",
+            "default": true
+          },
+          "userVars": {
+            "type": "boolean",
+            "title": "User variables",
+            "description": "Set user.pi_* variables for the status bar.",
+            "default": true
+          },
+          "attention": {
+            "type": "boolean",
+            "title": "Attention",
+            "description": "Request attention after a long run.",
+            "default": true
+          },
+          "cwd": {
+            "type": "boolean",
+            "title": "Working directory",
+            "description": "Tell iTerm2 the cwd.",
+            "default": true
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "dark",
+              "light",
+              "vivid",
+              "quiet"
+            ],
+            "x-enumDescriptions": [
+              "Dark tints with white titles, for dark profiles",
+              "Light pastels with black titles, for light profiles",
+              "Saturated colors with white titles",
+              "Dark tints only while the agent works or waits for you"
+            ],
+            "title": "Theme",
+            "description": "The tab colors of the agent states.",
+            "default": "dark"
+          },
+          "colors": {
+            "type": "object",
+            "properties": {
+              "working": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\s*#?[0-9a-fA-F]{6}\\s*",
+                    "description": "A custom color as #rrggbb",
+                    "examples": [
+                      "#d97706"
+                    ]
+                  },
+                  {
+                    "const": "profile",
+                    "description": "The profile color"
+                  }
+                ],
+                "examples": [
+                  "#d97706"
+                ]
+              },
+              "blocked": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\s*#?[0-9a-fA-F]{6}\\s*",
+                    "description": "A custom color as #rrggbb",
+                    "examples": [
+                      "#d97706"
+                    ]
+                  },
+                  {
+                    "const": "profile",
+                    "description": "The profile color"
+                  }
+                ],
+                "examples": [
+                  "#8a5a00"
+                ]
+              },
+              "done": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\s*#?[0-9a-fA-F]{6}\\s*",
+                    "description": "A custom color as #rrggbb",
+                    "examples": [
+                      "#d97706"
+                    ]
+                  },
+                  {
+                    "const": "profile",
+                    "description": "The profile color"
+                  }
+                ],
+                "examples": [
+                  "profile"
+                ]
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "\\s*#?[0-9a-fA-F]{6}\\s*",
+                    "description": "A custom color as #rrggbb",
+                    "examples": [
+                      "#d97706"
+                    ]
+                  },
+                  {
+                    "const": "profile",
+                    "description": "The profile color"
+                  }
+                ],
+                "examples": [
+                  "#cf222e"
+                ]
+              }
+            },
+            "title": "State colors",
+            "description": "Colors that replace the theme's; a state left out uses the theme color."
+          }
+        }
+      }
+    }
+  ]
+}

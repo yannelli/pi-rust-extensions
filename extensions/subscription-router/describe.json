@@ -1,0 +1,635 @@
+{
+  "usages": [
+    [
+      "router",
+      {
+        "subcommands": [
+          {
+            "name": "status",
+            "description": "Cached usage, profile picks, and recent decisions"
+          },
+          {
+            "name": "refresh",
+            "description": "Read usage and model lists now"
+          },
+          {
+            "name": "reset",
+            "description": "Clear confirmed blocks and failed account models"
+          },
+          {
+            "name": "manage",
+            "description": "Open the router menu",
+            "panel": true
+          },
+          {
+            "name": "accounts",
+            "description": "List, log in, remove, or switch accounts",
+            "panel": true
+          },
+          {
+            "name": "profiles",
+            "description": "Create, edit, or delete router profiles",
+            "panel": true
+          },
+          {
+            "name": "add",
+            "description": "Add a Codex or Anthropic account",
+            "panel": true
+          },
+          {
+            "name": "use",
+            "description": "Choose the account of this session",
+            "args": [
+              {
+                "name": "provider",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "claude",
+                    "description": "Anthropic accounts"
+                  },
+                  {
+                    "value": "codex",
+                    "description": "OpenAI Codex accounts"
+                  }
+                ]
+              },
+              {
+                "name": "account",
+                "description": "An account number, or auto for the policy",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "panel": true
+          },
+          {
+            "name": "policy",
+            "description": "Edit a provider's account policy",
+            "args": [
+              {
+                "name": "provider",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "claude",
+                    "description": "Anthropic accounts"
+                  },
+                  {
+                    "value": "codex",
+                    "description": "OpenAI Codex accounts"
+                  }
+                ]
+              }
+            ],
+            "panel": true
+          },
+          {
+            "name": "resets",
+            "description": "List or spend banked Codex usage resets",
+            "args": [
+              {
+                "name": "account",
+                "description": "Spend one reset on this Codex account",
+                "type": "integer",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--json",
+                "description": "Answer with the list as JSON"
+              },
+              {
+                "name": "--yes",
+                "description": "Spend the reset without a dialog"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "indicator",
+            "description": "Choose what the footer shows",
+            "panel": true
+          },
+          {
+            "name": "login",
+            "description": "Add an account without dialogs",
+            "subcommands": [
+              {
+                "name": "start",
+                "description": "Start a login and answer its URL as JSON",
+                "args": [
+                  {
+                    "name": "provider",
+                    "type": "string",
+                    "required": true,
+                    "choices": [
+                      {
+                        "value": "claude",
+                        "description": "Anthropic accounts"
+                      },
+                      {
+                        "value": "codex",
+                        "description": "OpenAI Codex accounts"
+                      }
+                    ]
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "finish",
+                "description": "Finish a login with the pasted code",
+                "args": [
+                  {
+                    "name": "id",
+                    "description": "The id login start answered",
+                    "type": "string",
+                    "required": true
+                  },
+                  {
+                    "name": "pasted",
+                    "description": "The code or redirect URL",
+                    "type": "text",
+                    "required": true
+                  }
+                ],
+                "changes": true
+              }
+            ]
+          },
+          {
+            "name": "remove",
+            "description": "Remove an account without a dialog",
+            "args": [
+              {
+                "name": "provider",
+                "description": "An added account, such as anthropic-2",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--yes",
+                "description": "Confirm the removal"
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ],
+    [
+      "codex-status",
+      {}
+    ],
+    [
+      "codex-switch",
+      {
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "config",
+      "title": "Router config",
+      "description": "Read when pi starts; an invalid file is ignored whole. PI_ROUTER_CONFIG replaces the path.",
+      "location": {
+        "kind": "file",
+        "path": "ext/subscription-router.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "title": "Name",
+                  "description": "Display name; Router <id> without it.",
+                  "examples": [
+                    "Opus first"
+                  ]
+                },
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "ordered",
+                    "balanced"
+                  ],
+                  "x-enumDescriptions": [
+                    "The first chain model with quota",
+                    "The chain model with the most quota left"
+                  ],
+                  "title": "Strategy",
+                  "default": "ordered"
+                },
+                "chain": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "pattern": "^(?!router/)[^/]+/.+$",
+                        "title": "Model",
+                        "description": "A provider/id model that is not a router model.",
+                        "x-suggest": "model",
+                        "examples": [
+                          "anthropic/claude-opus-5-5"
+                        ]
+                      },
+                      "account": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99,
+                        "title": "Account",
+                        "description": "Runs an anthropic or openai-codex model on this account."
+                      },
+                      "thinking": {
+                        "type": "string",
+                        "enum": [
+                          "off",
+                          "minimal",
+                          "low",
+                          "medium",
+                          "high",
+                          "xhigh",
+                          "max"
+                        ],
+                        "title": "Thinking",
+                        "description": "Thinking level for this model.",
+                        "x-suggest": "thinking"
+                      }
+                    },
+                    "required": [
+                      "model"
+                    ]
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "title": "Chain",
+                  "description": "Models to pick from, each listed once."
+                },
+                "exhaustionPolicy": {
+                  "type": "string",
+                  "enum": [
+                    "wait",
+                    "fail"
+                  ],
+                  "x-enumDescriptions": [
+                    "Wait for a reset within maxWaitMinutes",
+                    "Fail at once"
+                  ],
+                  "title": "When all are full",
+                  "default": "wait"
+                },
+                "maxWaitMinutes": {
+                  "type": "number",
+                  "minimum": 0,
+                  "title": "Max wait minutes",
+                  "description": "Longest wait for a reset, above 0; without it the route does not wait.",
+                  "examples": [
+                    30
+                  ]
+                }
+              },
+              "required": [
+                "chain"
+              ]
+            },
+            "title": "Router profiles",
+            "description": "Profile id (lowercase letters, digits, . _ -) to the profile of router/<id>; required unless another key is set.",
+            "examples": [
+              {
+                "opus": {
+                  "chain": [
+                    {
+                      "model": "anthropic/claude-opus-5-5"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "autoSwitchOn429": {
+            "type": "boolean",
+            "title": "Failover on limits",
+            "description": "Account failover on limit errors for models outside router/*.",
+            "default": true
+          },
+          "accounts": {
+            "type": "object",
+            "properties": {
+              "anthropic": {
+                "type": "object",
+                "properties": {
+                  "strategy": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "fill",
+                      "threshold",
+                      "balance"
+                    ],
+                    "x-enumDescriptions": [
+                      "Always the chosen account",
+                      "Stay on an account until it is full",
+                      "Like fill, full at switchAt percent",
+                      "The account with the most quota left"
+                    ],
+                    "title": "Strategy",
+                    "default": "balance"
+                  },
+                  "account": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99,
+                    "title": "Manual account",
+                    "description": "The account of manual; 1 is pi's own login.",
+                    "default": 1
+                  },
+                  "switchAt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "title": "Switch at percent",
+                    "description": "Percent used, above 0, at which threshold treats an account as full.",
+                    "default": 90
+                  },
+                  "fallback": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "model": {
+                          "type": "string",
+                          "pattern": "^(?!router/)[^/]+/.+$",
+                          "title": "Model",
+                          "description": "A provider/id model that is not a router model.",
+                          "x-suggest": "model",
+                          "examples": [
+                            "openai-codex/gpt-5.5"
+                          ]
+                        },
+                        "account": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99,
+                          "title": "Account",
+                          "description": "Runs an anthropic or openai-codex model on this account."
+                        },
+                        "thinking": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "minimal",
+                            "low",
+                            "medium",
+                            "high",
+                            "xhigh",
+                            "max"
+                          ],
+                          "title": "Thinking",
+                          "description": "Thinking level for this model.",
+                          "x-suggest": "thinking"
+                        }
+                      },
+                      "required": [
+                        "model"
+                      ]
+                    },
+                    "title": "Fallback models",
+                    "description": "Models of other providers for when every account is full, in order.",
+                    "default": []
+                  },
+                  "returnWhenAvailable": {
+                    "type": "boolean",
+                    "title": "Return when available",
+                    "description": "Switch back from a fallback when an account has room.",
+                    "default": true
+                  },
+                  "useResets": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "when-full",
+                      "when-all-full"
+                    ],
+                    "x-enumDescriptions": [
+                      "Never spend a reset",
+                      "When the account in use is full",
+                      "When every account is full"
+                    ],
+                    "title": "Use usage resets",
+                    "description": "When to spend a banked Codex usage reset.",
+                    "default": "off"
+                  },
+                  "resetMinWaitMinutes": {
+                    "type": "number",
+                    "minimum": 0,
+                    "title": "Reset min wait",
+                    "description": "A full window that frees up sooner is waited out instead of reset.",
+                    "default": 60.0
+                  }
+                },
+                "title": "Anthropic",
+                "description": "How the router picks the accounts of this provider."
+              },
+              "openai-codex": {
+                "type": "object",
+                "properties": {
+                  "strategy": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "fill",
+                      "threshold",
+                      "balance"
+                    ],
+                    "x-enumDescriptions": [
+                      "Always the chosen account",
+                      "Stay on an account until it is full",
+                      "Like fill, full at switchAt percent",
+                      "The account with the most quota left"
+                    ],
+                    "title": "Strategy",
+                    "default": "balance"
+                  },
+                  "account": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99,
+                    "title": "Manual account",
+                    "description": "The account of manual; 1 is pi's own login.",
+                    "default": 1
+                  },
+                  "switchAt": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "title": "Switch at percent",
+                    "description": "Percent used, above 0, at which threshold treats an account as full.",
+                    "default": 90
+                  },
+                  "fallback": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "model": {
+                          "type": "string",
+                          "pattern": "^(?!router/)[^/]+/.+$",
+                          "title": "Model",
+                          "description": "A provider/id model that is not a router model.",
+                          "x-suggest": "model",
+                          "examples": [
+                            "anthropic/claude-opus-5-5"
+                          ]
+                        },
+                        "account": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99,
+                          "title": "Account",
+                          "description": "Runs an anthropic or openai-codex model on this account."
+                        },
+                        "thinking": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "minimal",
+                            "low",
+                            "medium",
+                            "high",
+                            "xhigh",
+                            "max"
+                          ],
+                          "title": "Thinking",
+                          "description": "Thinking level for this model.",
+                          "x-suggest": "thinking"
+                        }
+                      },
+                      "required": [
+                        "model"
+                      ]
+                    },
+                    "title": "Fallback models",
+                    "description": "Models of other providers for when every account is full, in order.",
+                    "default": []
+                  },
+                  "returnWhenAvailable": {
+                    "type": "boolean",
+                    "title": "Return when available",
+                    "description": "Switch back from a fallback when an account has room.",
+                    "default": true
+                  },
+                  "useResets": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "when-full",
+                      "when-all-full"
+                    ],
+                    "x-enumDescriptions": [
+                      "Never spend a reset",
+                      "When the account in use is full",
+                      "When every account is full"
+                    ],
+                    "title": "Use usage resets",
+                    "description": "When to spend a banked Codex usage reset.",
+                    "default": "off"
+                  },
+                  "resetMinWaitMinutes": {
+                    "type": "number",
+                    "minimum": 0,
+                    "title": "Reset min wait",
+                    "description": "A full window that frees up sooner is waited out instead of reset.",
+                    "default": 60.0
+                  }
+                },
+                "title": "OpenAI Codex",
+                "description": "How the router picks the accounts of this provider."
+              }
+            },
+            "title": "Account policies",
+            "description": "The account policy of each subscription provider.",
+            "additionalProperties": false
+          },
+          "indicator": {
+            "type": "object",
+            "properties": {
+              "show": {
+                "type": "boolean",
+                "title": "Show",
+                "default": true
+              },
+              "percent": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "used"
+                ],
+                "title": "Percent",
+                "default": "left"
+              },
+              "window": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "5h",
+                  "7d"
+                ],
+                "x-enumDescriptions": [
+                  "Weekly percent, reset of the fuller window",
+                  "The five-hour window",
+                  "The weekly window"
+                ],
+                "title": "Window",
+                "default": "auto"
+              },
+              "reset": {
+                "type": "boolean",
+                "title": "Reset countdown",
+                "default": true
+              },
+              "accounts": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "all"
+                ],
+                "x-enumDescriptions": [
+                  "Only the account in use",
+                  "Every account of the provider"
+                ],
+                "title": "Accounts",
+                "default": "current"
+              },
+              "strategy": {
+                "type": "boolean",
+                "title": "Show policy",
+                "description": "Add the account policy, or pinned after /router use.",
+                "default": false
+              }
+            },
+            "title": "Footer indicator",
+            "description": "What the subscription-router footer status shows."
+          }
+        }
+      }
+    }
+  ]
+}

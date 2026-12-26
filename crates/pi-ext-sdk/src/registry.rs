@@ -60,6 +60,8 @@ pub(crate) struct Registry {
     pub(crate) entry_renderers: Vec<(String, RenderFn<EntryRender>)>,
     /// `toolResultExpander`: `{ detailsKey, maxHeight }` and its `render.toolResultExpanded` handler.
     pub(crate) result_expander: Option<(Value, RenderFn<ToolResultRender>)>,
+    /// The JSON of [`crate::describe::Description`] for `--describe`; only `--describe` parses it.
+    pub(crate) description: Option<&'static str>,
 }
 
 /// Events whose `context` previews the whole model context. The SDK lists none of them in

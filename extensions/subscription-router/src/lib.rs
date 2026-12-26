@@ -7,6 +7,8 @@ pub mod access;
 pub mod accounts;
 pub mod commands;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod exhaustion;
 pub mod failover;
 pub mod family;

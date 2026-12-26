@@ -1,0 +1,801 @@
+{
+  "usages": [
+    [
+      "agents",
+      {
+        "args": [
+          {
+            "name": "agent",
+            "description": "Open the form of this agent",
+            "type": "string",
+            "required": false,
+            "suggest": "subagent"
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "runs",
+            "description": "Open the Runs tab",
+            "panel": true
+          },
+          {
+            "name": "list",
+            "description": "List the agents as text"
+          },
+          {
+            "name": "fleet",
+            "description": "Focus the fleet roster",
+            "panel": true
+          },
+          {
+            "name": "observe",
+            "description": "Watch a run",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "panel": true
+          },
+          {
+            "name": "show",
+            "description": "Show the state of a run",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "output",
+            "description": "Show the output of a run",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "steer",
+            "description": "Send a message to a run",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "message",
+                "description": "What to tell the run",
+                "type": "text",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "stop",
+            "description": "Stop a run",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "resume",
+            "description": "Resume a finished run with a new task in the background",
+            "args": [
+              {
+                "name": "run",
+                "description": "A run id or handle",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "task",
+                "description": "The new task",
+                "type": "text",
+                "required": true
+              }
+            ],
+            "agent": true
+          },
+          {
+            "name": "bg",
+            "description": "Move a foreground run to the background",
+            "args": [
+              {
+                "name": "run",
+                "description": "The run; the newest foreground call without it",
+                "type": "string",
+                "required": false
+              }
+            ]
+          },
+          {
+            "name": "settings",
+            "description": "Open Settings",
+            "panel": true
+          },
+          {
+            "name": "set",
+            "description": "Write one setting",
+            "args": [
+              {
+                "name": "key",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "workflows"
+                  },
+                  {
+                    "value": "scheduling"
+                  },
+                  {
+                    "value": "worktrees"
+                  },
+                  {
+                    "value": "mentions"
+                  },
+                  {
+                    "value": "messaging"
+                  },
+                  {
+                    "value": "blockMainSpawn"
+                  },
+                  {
+                    "value": "asyncByDefault"
+                  },
+                  {
+                    "value": "widget"
+                  },
+                  {
+                    "value": "fleet"
+                  },
+                  {
+                    "value": "markdown"
+                  },
+                  {
+                    "value": "showCost"
+                  },
+                  {
+                    "value": "showModel"
+                  },
+                  {
+                    "value": "batchMs"
+                  },
+                  {
+                    "value": "maxBackground"
+                  },
+                  {
+                    "value": "maxForeground"
+                  },
+                  {
+                    "value": "maxTasks"
+                  },
+                  {
+                    "value": "defaultMaxTurns"
+                  },
+                  {
+                    "value": "graceTurns"
+                  },
+                  {
+                    "value": "maxChildren"
+                  },
+                  {
+                    "value": "maxDepth"
+                  },
+                  {
+                    "value": "headlessWaitMinutes"
+                  },
+                  {
+                    "value": "unknownAgent"
+                  },
+                  {
+                    "value": "modelScope"
+                  },
+                  {
+                    "value": "disabledAgents"
+                  },
+                  {
+                    "value": "cacheRetention"
+                  },
+                  {
+                    "value": "toolSpec"
+                  },
+                  {
+                    "value": "advertise"
+                  },
+                  {
+                    "value": "packageAgents"
+                  },
+                  {
+                    "value": "packageWorkflows"
+                  },
+                  {
+                    "value": "packageAllow"
+                  },
+                  {
+                    "value": "workflowDocs"
+                  },
+                  {
+                    "value": "transcripts"
+                  },
+                  {
+                    "value": "maxRecentRuns"
+                  }
+                ]
+              },
+              {
+                "name": "value",
+                "description": "on, off, a choice, a number, or a, b for a list",
+                "type": "text",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--project",
+                "description": "Write the project file"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "reset",
+            "description": "Remove one setting",
+            "args": [
+              {
+                "name": "key",
+                "type": "string",
+                "required": true,
+                "choices": [
+                  {
+                    "value": "workflows"
+                  },
+                  {
+                    "value": "scheduling"
+                  },
+                  {
+                    "value": "worktrees"
+                  },
+                  {
+                    "value": "mentions"
+                  },
+                  {
+                    "value": "messaging"
+                  },
+                  {
+                    "value": "blockMainSpawn"
+                  },
+                  {
+                    "value": "asyncByDefault"
+                  },
+                  {
+                    "value": "widget"
+                  },
+                  {
+                    "value": "fleet"
+                  },
+                  {
+                    "value": "markdown"
+                  },
+                  {
+                    "value": "showCost"
+                  },
+                  {
+                    "value": "showModel"
+                  },
+                  {
+                    "value": "batchMs"
+                  },
+                  {
+                    "value": "maxBackground"
+                  },
+                  {
+                    "value": "maxForeground"
+                  },
+                  {
+                    "value": "maxTasks"
+                  },
+                  {
+                    "value": "defaultMaxTurns"
+                  },
+                  {
+                    "value": "graceTurns"
+                  },
+                  {
+                    "value": "maxChildren"
+                  },
+                  {
+                    "value": "maxDepth"
+                  },
+                  {
+                    "value": "headlessWaitMinutes"
+                  },
+                  {
+                    "value": "unknownAgent"
+                  },
+                  {
+                    "value": "modelScope"
+                  },
+                  {
+                    "value": "disabledAgents"
+                  },
+                  {
+                    "value": "cacheRetention"
+                  },
+                  {
+                    "value": "toolSpec"
+                  },
+                  {
+                    "value": "advertise"
+                  },
+                  {
+                    "value": "packageAgents"
+                  },
+                  {
+                    "value": "packageWorkflows"
+                  },
+                  {
+                    "value": "packageAllow"
+                  },
+                  {
+                    "value": "workflowDocs"
+                  },
+                  {
+                    "value": "transcripts"
+                  },
+                  {
+                    "value": "maxRecentRuns"
+                  }
+                ]
+              }
+            ],
+            "options": [
+              {
+                "name": "--project",
+                "description": "Write the project file"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "enable",
+            "description": "Let an agent run",
+            "args": [
+              {
+                "name": "agent",
+                "type": "string",
+                "required": true,
+                "suggest": "subagent"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "disable",
+            "description": "Stop an agent from running",
+            "args": [
+              {
+                "name": "agent",
+                "type": "string",
+                "required": true,
+                "suggest": "subagent"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "eject",
+            "description": "Copy a built-in or package agent to an editable file",
+            "args": [
+              {
+                "name": "agent",
+                "type": "string",
+                "required": true,
+                "suggest": "subagent"
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "schedules",
+            "description": "List scheduled runs"
+          },
+          {
+            "name": "workflows",
+            "description": "List workflows"
+          },
+          {
+            "name": "help",
+            "description": "Show the usage"
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "subagents.json",
+      "description": "Project keys win; piBin and extraArgs apply from the project file only in a trusted project.",
+      "location": {
+        "kind": "file",
+        "path": "ext/subagents.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "workflows": {
+            "type": "boolean",
+            "description": "The subagent_workflow tool. auto turns it off when another extension has a workflow tool. Leave it unset for auto.",
+            "title": "Workflows"
+          },
+          "scheduling": {
+            "type": "boolean",
+            "default": true,
+            "title": "Schedules",
+            "description": "The schedule option of the subagent tool and the timers that start scheduled runs."
+          },
+          "worktrees": {
+            "type": "boolean",
+            "default": true,
+            "title": "Worktrees",
+            "description": "Runs in git worktrees on their own branch. Off removes the option from the tool."
+          },
+          "mentions": {
+            "type": "string",
+            "enum": [
+              "model",
+              "direct",
+              "off"
+            ],
+            "default": "model",
+            "title": "@ mentions",
+            "description": "@agent and @handle prompts. model rewrites the text with the conversation, direct sends it as typed."
+          },
+          "messaging": {
+            "type": "boolean",
+            "default": true,
+            "title": "Agent messages",
+            "description": "The agent_message tool between the parent and its runs. Steering works either way."
+          },
+          "blockMainSpawn": {
+            "type": "boolean",
+            "default": false,
+            "title": "Block main agent",
+            "description": "The main session's model cannot start runs; you still can with @ mentions and commands."
+          },
+          "asyncByDefault": {
+            "type": "boolean",
+            "default": false,
+            "title": "Background by default",
+            "description": "Calls without async run in the background."
+          },
+          "widget": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "background",
+                  "all",
+                  "off"
+                ]
+              },
+              {
+                "const": false,
+                "title": "off",
+                "description": "Read as off",
+                "deprecated": true
+              }
+            ],
+            "default": "background",
+            "title": "Status bar",
+            "description": "Runs above the editor: background runs only, all runs, or none."
+          },
+          "fleet": {
+            "type": "boolean",
+            "default": true,
+            "title": "Fleet roster",
+            "description": "The roster of agents below the editor (alt+a focuses it)."
+          },
+          "markdown": {
+            "type": "string",
+            "enum": [
+              "assistant",
+              "all",
+              "off"
+            ],
+            "default": "assistant",
+            "title": "Observer Markdown",
+            "description": "What the observer renders as Markdown. m switches it in the observer."
+          },
+          "showCost": {
+            "type": "boolean",
+            "default": false,
+            "title": "Show cost",
+            "description": "Cost in the status bar and fleet."
+          },
+          "showModel": {
+            "type": "boolean",
+            "default": false,
+            "title": "Show model",
+            "description": "Model and thinking level in the status bar and fleet."
+          },
+          "batchMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000,
+            "default": 1500,
+            "title": "Notice batch (ms)",
+            "description": "Background results that end this close together arrive as one message."
+          },
+          "maxBackground": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 10,
+            "title": "Background limit",
+            "description": "Background runs at once per session; more wait in the queue."
+          },
+          "maxForeground": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 4,
+            "title": "Foreground limit",
+            "description": "Foreground runs at once; more wait in the queue."
+          },
+          "maxTasks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 8,
+            "title": "Tasks per call",
+            "description": "Tasks one call may start."
+          },
+          "defaultMaxTurns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 0,
+            "title": "Default turn limit",
+            "description": "Turn limit for agents without maxTurns; 0 is none."
+          },
+          "graceTurns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20,
+            "default": 2,
+            "title": "Grace turns",
+            "description": "Turns after the wrap-up warning before the hard stop."
+          },
+          "maxChildren": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 10,
+            "title": "Children per agent",
+            "description": "Subagents one delegating agent may start; 0 is no limit."
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 2,
+            "title": "Nesting depth",
+            "description": "How deep subagents may nest."
+          },
+          "headlessWaitMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "default": 0,
+            "title": "Print mode wait (min)",
+            "description": "How long pi -p waits for background runs; 0 waits until they end."
+          },
+          "unknownAgent": {
+            "type": "string",
+            "enum": [
+              "fallback",
+              "fail"
+            ],
+            "default": "fallback",
+            "title": "Unknown agents",
+            "description": "An unknown, disabled, or ambiguous agent type runs general-purpose, or fails."
+          },
+          "modelScope": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-suggest": "model",
+                  "examples": [
+                    "anthropic/*"
+                  ]
+                }
+              },
+              {
+                "type": "string",
+                "title": "Comma-separated",
+                "description": "The same list as text, such as a, b",
+                "deprecated": true
+              }
+            ],
+            "title": "Model scope",
+            "description": "Allowed provider/id patterns, such as anthropic/*. Empty allows every model."
+          },
+          "disabledAgents": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-suggest": "subagent",
+                  "examples": [
+                    "build"
+                  ]
+                }
+              },
+              {
+                "type": "string",
+                "title": "Comma-separated",
+                "description": "The same list as text, such as a, b",
+                "deprecated": true
+              }
+            ],
+            "title": "Disabled agents",
+            "description": "Agents that cannot run."
+          },
+          "cacheRetention": {
+            "type": "string",
+            "enum": [
+              "inherit",
+              "short",
+              "long"
+            ],
+            "default": "inherit",
+            "title": "Cache retention",
+            "description": "Prompt cache retention of the children."
+          },
+          "toolSpec": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "full"
+            ],
+            "default": "compact",
+            "title": "Tool schema",
+            "description": "compact keeps the tool schema short; full describes every field."
+          },
+          "advertise": {
+            "type": "boolean",
+            "default": true,
+            "title": "Prompt section",
+            "description": "The list of agents in the system prompt."
+          },
+          "packageAgents": {
+            "type": "boolean",
+            "default": true,
+            "title": "Package agents",
+            "description": "Agents from installed pi packages."
+          },
+          "packageWorkflows": {
+            "type": "boolean",
+            "default": true,
+            "title": "Package workflows",
+            "description": "Workflows from installed pi packages."
+          },
+          "packageAllow": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "examples": [
+                    "my-package"
+                  ]
+                }
+              },
+              {
+                "type": "string",
+                "title": "Comma-separated",
+                "description": "The same list as text, such as a, b",
+                "deprecated": true
+              }
+            ],
+            "title": "Package allowlist",
+            "description": "package or package/name patterns; empty allows all."
+          },
+          "workflowDocs": {
+            "type": "string",
+            "enum": [
+              "inline",
+              "skill",
+              "deferred"
+            ],
+            "default": "inline",
+            "title": "Workflow docs",
+            "description": "Where the script reference goes: the tool description, a skill, or a deferred entry."
+          },
+          "transcripts": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "project"
+            ],
+            "default": "auto",
+            "title": "Transcripts",
+            "description": "project also copies finished sessions to .pi/ext/subagents/transcripts."
+          },
+          "maxRecentRuns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 20,
+            "title": "Finished runs kept",
+            "description": "Finished runs in /agents runs and status."
+          },
+          "piBin": {
+            "type": "string",
+            "title": "pi binary",
+            "description": "pi binary for children; else $PI_BIN, the parent pi, or pi on PATH.",
+            "x-suggest": "path",
+            "examples": [
+              "pi"
+            ]
+          },
+          "extraArgs": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "examples": [
+                    "--no-skills"
+                  ]
+                }
+              },
+              {
+                "type": "string",
+                "title": "Comma-separated",
+                "description": "The same list as text, such as a, b",
+                "deprecated": true
+              }
+            ],
+            "title": "Extra child arguments",
+            "description": "Arguments added to each child's pi command line."
+          },
+          "maxParallel": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Foreground limit (old name)",
+            "description": "Read when maxForeground is unset.",
+            "deprecated": true
+          }
+        }
+      }
+    }
+  ]
+}

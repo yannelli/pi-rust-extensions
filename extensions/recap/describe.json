@@ -1,0 +1,136 @@
+{
+  "usages": [
+    [
+      "recap",
+      {
+        "subcommands": [
+          {
+            "name": "full",
+            "description": "Show the latest recap in full"
+          },
+          {
+            "name": "digest",
+            "description": "Recap from the session without a model call"
+          },
+          {
+            "name": "clear",
+            "description": "Remove the recap above the editor"
+          },
+          {
+            "name": "settings",
+            "description": "Change when and how recaps are written",
+            "panel": true,
+            "changes": true
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "recap.json",
+      "description": "Project keys win; model, thinking, and instructions apply from the project file only in a trusted project.",
+      "location": {
+        "kind": "file",
+        "path": "ext/recap.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "auto": {
+            "type": "boolean",
+            "title": "Automatic recaps",
+            "description": "Write recaps when a trigger matches.",
+            "default": true
+          },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "model",
+              "digest"
+            ],
+            "x-enumDescriptions": [
+              "One model call over the recent session",
+              "Built from the session, no model call"
+            ],
+            "title": "Written by",
+            "description": "Who writes the extension's recaps.",
+            "default": "model"
+          },
+          "afterFollowUps": {
+            "type": "boolean",
+            "title": "After follow-ups",
+            "description": "Trigger when the agent runs again after it answered.",
+            "default": true
+          },
+          "afterMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "After long work",
+            "description": "Trigger after work of at least this many minutes; 0 turns it off.",
+            "default": 10
+          },
+          "idleMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Quiet period",
+            "description": "Minutes to wait after the latest run before an automatic recap.",
+            "default": 5
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "Model of model recaps as provider/id; the session model without it.",
+            "x-suggest": "model",
+            "examples": [
+              "openai/gpt-5-mini"
+            ]
+          },
+          "thinking": {
+            "type": "string",
+            "title": "Thinking",
+            "description": "Reasoning level of the model call.",
+            "x-suggest": "thinking",
+            "examples": [
+              "low"
+            ]
+          },
+          "instructions": {
+            "type": "string",
+            "title": "Instructions",
+            "description": "Text added to the model prompt, such as the recap's language.",
+            "x-multiline": true,
+            "examples": [
+              "Write the recap in German."
+            ]
+          },
+          "tool": {
+            "type": "boolean",
+            "title": "Agent recap tool",
+            "description": "The recap tool for the agent.",
+            "default": true
+          },
+          "widget": {
+            "type": "boolean",
+            "title": "Recap above editor",
+            "description": "Pin the newest recap above the editor in the TUI.",
+            "default": false
+          },
+          "widgetLines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "title": "Widget lines",
+            "description": "Lines of the widget; values outside 1 to 10 are clamped.",
+            "default": 3
+          }
+        }
+      }
+    }
+  ]
+}

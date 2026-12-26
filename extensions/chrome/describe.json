@@ -1,0 +1,183 @@
+{
+  "usages": [
+    [
+      "chrome",
+      {
+        "subcommands": [
+          {
+            "name": "authorize",
+            "description": "Allow Chrome control for this session",
+            "args": [
+              {
+                "name": "duration",
+                "description": "15m, 2h, minutes such as 45, or indefinite; at most 7 days. Without it, defaultAuthorizeMinutes.",
+                "type": "string",
+                "required": false
+              }
+            ]
+          },
+          {
+            "name": "revoke",
+            "description": "Lock the tools and close this session's tabs"
+          },
+          {
+            "name": "doctor",
+            "description": "Show connection, config, and authorization"
+          },
+          {
+            "name": "background",
+            "description": "Set background mode for this session",
+            "args": [
+              {
+                "name": "mode",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "status",
+                    "description": "Show background mode"
+                  },
+                  {
+                    "value": "on",
+                    "description": "New tabs open in the background"
+                  },
+                  {
+                    "value": "off",
+                    "description": "New tabs open in the front"
+                  },
+                  {
+                    "value": "toggle",
+                    "description": "Switch background mode"
+                  }
+                ],
+                "default": "status"
+              }
+            ]
+          },
+          {
+            "name": "launch",
+            "description": "Connect, or start the managed profile"
+          },
+          {
+            "name": "config",
+            "description": "Edit global or project settings",
+            "changes": true
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "chrome.json",
+      "description": "The project file wins per key and applies only in a trusted project, as it can start programs.",
+      "location": {
+        "kind": "file",
+        "path": "ext/chrome.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "connect",
+              "launch"
+            ],
+            "x-enumDescriptions": [
+              "Use a running Chrome, else start the managed profile",
+              "Use a running Chrome only",
+              "Start the managed profile when no Chrome answers"
+            ],
+            "title": "Mode",
+            "description": "How the extension finds Chrome; an unknown value counts as auto.",
+            "default": "auto"
+          },
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "title": "DevTools host",
+            "description": "A loopback host: 127.0.0.0/8, ::1, or localhost. Other hosts are refused when Chrome connects.",
+            "default": "127.0.0.1",
+            "examples": [
+              "localhost",
+              "::1"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "title": "DevTools port",
+            "description": "The remote debugging port.",
+            "default": 9222
+          },
+          "chromePath": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Chrome binary",
+            "description": "Chrome to start for the managed profile; found on its own without it. CHROME_PATH also works.",
+            "x-suggest": "path",
+            "examples": [
+              "/usr/bin/google-chrome"
+            ]
+          },
+          "userDataDir": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Profile folder",
+            "description": "The managed profile; <agentDir>/ext/chrome/profile without it.",
+            "x-suggest": "path",
+            "examples": [
+              "/home/me/.pi-chrome-profile"
+            ]
+          },
+          "headless": {
+            "type": "boolean",
+            "title": "Headless",
+            "description": "Starts the managed Chrome with --headless=new.",
+            "default": false
+          },
+          "extraArgs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "examples": [
+                "--disable-gpu"
+              ]
+            },
+            "title": "Extra arguments",
+            "description": "More arguments for the managed Chrome.",
+            "default": []
+          },
+          "background": {
+            "type": "boolean",
+            "title": "Background mode",
+            "description": "At session start: new tabs open in the background and tools do not focus tabs.",
+            "default": true
+          },
+          "defaultAuthorizeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Authorize minutes",
+            "description": "How long /chrome authorize without a duration lets pi open tabs, read pages, click, type, and run JavaScript in Chrome, after a confirmation; 0 is until revoked, at most 7 days.",
+            "default": 15
+          },
+          "closeOnExit": {
+            "type": "boolean",
+            "title": "Close on exit",
+            "description": "Closes the Chrome the extension started when pi quits.",
+            "default": true
+          }
+        }
+      },
+      "reload": "/chrome doctor"
+    }
+  ]
+}

@@ -9,6 +9,8 @@ pub mod clock;
 pub mod colors;
 pub mod command;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod editor;
 pub mod editor_items;
 pub mod external;

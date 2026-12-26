@@ -10,6 +10,8 @@ use pi_ext_sdk::{CompletionItem, MessageRender};
 pub mod app;
 pub mod child;
 pub mod control;
+#[cfg(test)]
+mod describe;
 pub mod launch;
 pub mod model;
 pub mod planner;

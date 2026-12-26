@@ -1,0 +1,321 @@
+{
+  "usages": [
+    [
+      "typesafe",
+      {
+        "subcommands": [
+          {
+            "name": "status",
+            "description": "Show the gate, backend, key, and counters"
+          },
+          {
+            "name": "login",
+            "description": "Verify and save an API key",
+            "args": [
+              {
+                "name": "backend",
+                "description": "A backend other than the active one",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "typesafe"
+                  },
+                  {
+                    "value": "openrouter"
+                  },
+                  {
+                    "value": "commandcode"
+                  },
+                  {
+                    "value": "liquid"
+                  },
+                  {
+                    "value": "subq"
+                  }
+                ]
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "logout",
+            "description": "Remove the stored API key",
+            "args": [
+              {
+                "name": "backend",
+                "description": "A backend other than the active one",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "typesafe"
+                  },
+                  {
+                    "value": "openrouter"
+                  },
+                  {
+                    "value": "commandcode"
+                  },
+                  {
+                    "value": "liquid"
+                  },
+                  {
+                    "value": "subq"
+                  }
+                ]
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "setup",
+            "description": "Log in, or show the key source",
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "enable",
+            "description": "Enable the tool for this session"
+          },
+          {
+            "name": "disable",
+            "description": "Disable the tool for this session"
+          },
+          {
+            "name": "test",
+            "description": "Send the sample request"
+          },
+          {
+            "name": "playground",
+            "description": "Edit and send the sample request"
+          },
+          {
+            "name": "models",
+            "description": "Pick and save the model",
+            "changes": true
+          },
+          {
+            "name": "backend",
+            "description": "Show or save the backend",
+            "args": [
+              {
+                "name": "name",
+                "description": "Saves the backend; applies after /reload",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "typesafe"
+                  },
+                  {
+                    "value": "openrouter"
+                  },
+                  {
+                    "value": "commandcode"
+                  },
+                  {
+                    "value": "liquid"
+                  },
+                  {
+                    "value": "subq"
+                  }
+                ]
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "gate",
+            "description": "Show the tool-call gate",
+            "subcommands": [
+              {
+                "name": "on",
+                "description": "Turn the gate on in the global file",
+                "changes": true
+              },
+              {
+                "name": "off",
+                "description": "Turn the gate off in the global file",
+                "changes": true
+              },
+              {
+                "name": "test",
+                "description": "Review a sample bash command",
+                "args": [
+                  {
+                    "name": "command",
+                    "description": "The bash command to review",
+                    "type": "text",
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "typesafe.json",
+      "description": "The project file sets enabled only in a trusted project; an untrusted one can only tighten the gate and caps.",
+      "location": {
+        "kind": "file",
+        "path": "ext/typesafe.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Enables the tool in each session; PI_TYPESAFE_ENABLED wins, and a project file needs trust.",
+            "default": false
+          },
+          "backend": {
+            "type": "string",
+            "enum": [
+              "typesafe",
+              "openrouter",
+              "commandcode",
+              "liquid",
+              "subq"
+            ],
+            "title": "Backend",
+            "description": "The judgment service; global file only, applies after /reload. PI_TYPESAFE_BACKEND wins.",
+            "default": "typesafe"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model",
+            "description": "The backend model id; global file only. /typesafe models writes it, and PI_TYPESAFE_MODEL wins.",
+            "examples": [
+              "jev-latest"
+            ]
+          },
+          "priceUsdPerMtok": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Model price",
+            "description": "USD per million input tokens of the saved model, written by /typesafe models.",
+            "readOnly": true,
+            "examples": [
+              0.05
+            ]
+          },
+          "maxRequestsPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Daily requests",
+            "description": "Daily request cap; 0 or absent is no cap, and the lowest cap of all sources wins."
+          },
+          "maxInputTokensPerDay": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Daily input tokens",
+            "description": "Daily input token cap; 0 or absent is no cap, and the lowest cap of all sources wins."
+          },
+          "maxUsdPerDay": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Daily spend",
+            "description": "Daily cost cap in USD; 0 or absent is no cap, and the lowest cap of all sources wins."
+          },
+          "gate": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Gate on",
+                "description": "Reviews calls only while TypeSafe is enabled; an untrusted project cannot set it.",
+                "default": false
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-suggest": "tool",
+                  "examples": [
+                    "bash"
+                  ]
+                },
+                "title": "Gated tools",
+                "description": "Tool names to review; * reviews every tool.",
+                "default": [
+                  "bash"
+                ]
+              },
+              "blockAt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "title": "Block at",
+                "description": "A call is blocked when the probability of a violation of any rule reaches this value.",
+                "default": 0.8
+              },
+              "askAt": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "title": "Ask at",
+                "description": "From this value up to blockAt the user confirms the call; without a UI it is blocked.",
+                "default": 0.5
+              },
+              "onError": {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "ask",
+                  "block"
+                ],
+                "x-enumDescriptions": [
+                  "Run the call and warn once per kind of failure",
+                  "Ask the user to confirm the call",
+                  "Block the call"
+                ],
+                "title": "On error",
+                "description": "What a call gets when TypeSafe fails, times out, or reaches a daily cap.",
+                "default": "allow"
+              },
+              "rules": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "description": "What is not allowed, in plain language"
+                    },
+                    {
+                      "type": "null",
+                      "description": "In the project file: removes the global rule"
+                    }
+                  ]
+                },
+                "title": "Rules",
+                "description": "Rule name (1 to 100 characters) to rule text; without rules no call is reviewed.",
+                "examples": [
+                  {
+                    "no_prod": "The command changes production systems or prod databases"
+                  }
+                ]
+              }
+            },
+            "title": "Tool-call gate",
+            "description": "TypeSafe reviews tool calls against the rules and blocks calls that break them; each review sends the call input to the backend."
+          }
+        }
+      }
+    }
+  ]
+}

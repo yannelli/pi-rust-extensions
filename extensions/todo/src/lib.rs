@@ -1,6 +1,8 @@
 //! `todo`: rpiv-todo's task list with phases, subagent scopes, a widget, and `/todos`.
 
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod format;
 mod graph;
 pub mod model;

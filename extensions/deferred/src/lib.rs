@@ -8,7 +8,10 @@ use serde::Deserialize;
 pub mod catalog;
 mod commands;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod fmt;
+pub mod live;
 pub mod measure;
 pub mod repo;
 pub mod search;
@@ -22,7 +25,7 @@ use config::{Config, NAMESPACE};
 pub(crate) const LOAD_ENTRY: &str = "deferred-load";
 
 #[derive(Default)]
-pub(crate) struct Session {
+pub struct Session {
     pub(crate) config: Config,
     pub(crate) sources: Vec<String>,
     pub(crate) loaded: BTreeSet<String>,
@@ -30,6 +33,8 @@ pub(crate) struct Session {
     pub(crate) plan: Option<Plan>,
     /// `systemPromptOptions` of the last prompt, for the panel when pi cannot answer.
     pub(crate) options: Option<Value>,
+    /// The writer of the session state file, started at the first prompt.
+    pub(crate) live: Option<live::Writer>,
 }
 
 pub(crate) type Shared = Arc<Mutex<Session>>;
@@ -161,9 +166,11 @@ async fn session_start(state: Shared, ev: EventCtx) -> Result<EventReply> {
     let (config, sources) = load_config(ev.host(), ev.snapshot()).await;
     let loaded: Vec<LoadEntry> = ev.host().entries_of(LOAD_ENTRY).await.unwrap_or_default();
     let mut session = lock(&state);
+    let live = session.live.take();
     *session = Session {
         config,
         sources,
+        live,
         ..Session::default()
     };
     session
@@ -214,14 +221,17 @@ async fn before_agent_start(state: Shared, ev: EventCtx) -> Result<EventReply> {
     for name in &plan.drop_sections {
         reply = reply.with_section(name, None);
     }
-    let mut session = lock(&state);
-    session.removed.extend(plan.newly_removed.iter().cloned());
-    for name in plan.restored.iter().chain(&plan.adopted) {
-        session.removed.remove(name);
+    {
+        let mut session = lock(&state);
+        session.removed.extend(plan.newly_removed.iter().cloned());
+        for name in plan.restored.iter().chain(&plan.adopted) {
+            session.removed.remove(name);
+        }
+        session.loaded.extend(plan.adopted.iter().cloned());
+        session.plan = Some(plan);
+        session.options = Some(options);
     }
-    session.loaded.extend(plan.adopted.iter().cloned());
-    session.plan = Some(plan);
-    session.options = Some(options);
+    live::write(host, &state);
     Ok(reply)
 }
 

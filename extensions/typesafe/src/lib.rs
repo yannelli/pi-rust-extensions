@@ -13,6 +13,8 @@ pub mod caps;
 pub mod client;
 mod commands;
 pub mod credentials;
+#[cfg(test)]
+mod describe;
 pub mod errors;
 pub mod gate;
 #[doc(hidden)]
