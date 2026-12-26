@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 pub const DEFAULT_AFTER_MINUTES: u64 = 10;
 pub const DEFAULT_IDLE_MINUTES: u64 = 5;
 pub const DEFAULT_WIDGET_LINES: usize = 3;
-const MAX_WIDGET_LINES: usize = 10;
+pub const MAX_WIDGET_LINES: usize = 10;
 
 /// Who writes the recaps of the extension (the agent writes its own with the `recap` tool).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

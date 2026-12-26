@@ -5,6 +5,8 @@ mod app;
 mod auditor;
 mod commands;
 mod config;
+#[cfg(test)]
+mod describe;
 mod draft;
 mod draft_tools;
 mod events;

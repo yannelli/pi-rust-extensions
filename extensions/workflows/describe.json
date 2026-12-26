@@ -1,0 +1,90 @@
+{
+  "usages": [
+    [
+      "workflows",
+      {
+        "args": [
+          {
+            "name": "name",
+            "description": "Open the editor for this workflow",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "new",
+            "description": "Open the editor with an empty workflow",
+            "panel": true
+          },
+          {
+            "name": "runs",
+            "description": "Open the Runs tab",
+            "panel": true
+          },
+          {
+            "name": "edit",
+            "description": "Open the editor for one workflow",
+            "args": [
+              {
+                "name": "name",
+                "description": "The workflow to edit",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "panel": true
+          },
+          {
+            "name": "run",
+            "description": "Ask for models and inputs, then run",
+            "args": [
+              {
+                "name": "name",
+                "description": "The workflow to run",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "panel": true
+          },
+          {
+            "name": "approve",
+            "description": "Answer a waiting approval",
+            "args": [
+              {
+                "name": "run id",
+                "description": "Without it, the one run that waits",
+                "type": "string",
+                "required": false
+              },
+              {
+                "name": "decision",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "run",
+                    "description": "Approve the waiting task"
+                  },
+                  {
+                    "value": "skip",
+                    "description": "Skip the waiting task"
+                  },
+                  {
+                    "value": "stop",
+                    "description": "Stop the run"
+                  }
+                ],
+                "default": "run"
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": []
+}

@@ -1,0 +1,705 @@
+{
+  "usages": [
+    [
+      "lens",
+      {
+        "panel": true,
+        "changes": true
+      }
+    ],
+    [
+      "lens-allow-edit",
+      {
+        "args": [
+          {
+            "name": "path",
+            "description": "The file one edit may change without a read",
+            "type": "text",
+            "required": true,
+            "suggest": "path"
+          }
+        ]
+      }
+    ],
+    [
+      "lens-toggle",
+      {}
+    ],
+    [
+      "lens-context-toggle",
+      {}
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "lens.json",
+      "description": "After PI_LENS_CONFIG_PATH; then .pi-lens.json above the cwd and the project file override it. Applies when /lens opens or the session starts.",
+      "location": {
+        "kind": "file",
+        "path": "ext/lens.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Runs the pipeline and the read guard.",
+            "default": true
+          },
+          "context": {
+            "type": "boolean",
+            "title": "Context",
+            "description": "Adds findings to model requests.",
+            "default": true
+          },
+          "readGuard": {
+            "type": "boolean",
+            "title": "Read guard",
+            "description": "Requires a read before an edit of an existing file.",
+            "default": true
+          },
+          "autoDetect": {
+            "type": "boolean",
+            "title": "Auto-detect",
+            "description": "Detects tools from language and project files; never in an untrusted project.",
+            "default": true
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Command timeout",
+            "description": "Limit for each command and LSP server.",
+            "maximum": 300000,
+            "default": 30000
+          },
+          "pipelineTimeoutMs": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Scan timeout",
+            "description": "Limit for all steps after one write or edit, and for one lens_diagnostics LSP request.",
+            "maximum": 600000,
+            "default": 30000
+          },
+          "languages": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Turns it off when false.",
+                  "default": true
+                }
+              }
+            },
+            "title": "Languages",
+            "description": "rust, javascript, python, go, or an LSP language ID, to enabled.",
+            "examples": [
+              {
+                "go": {
+                  "enabled": false
+                }
+              }
+            ]
+          },
+          "tools": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Turns it off when false.",
+                  "default": true
+                }
+              }
+            },
+            "title": "Tools",
+            "description": "A detected or configured tool, such as clippy, to enabled.",
+            "examples": [
+              {
+                "clippy": {
+                  "enabled": false
+                }
+              }
+            ]
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Name",
+                  "description": "A new name, or the name of a detected tool to replace.",
+                  "examples": [
+                    "custom-lint"
+                  ]
+                },
+                "language": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Language",
+                  "description": "rust, javascript, python, go, or an LSP language ID.",
+                  "examples": [
+                    "python"
+                  ]
+                },
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "format",
+                    "lint",
+                    "types"
+                  ],
+                  "x-enumDescriptions": [
+                    "Runs first",
+                    "Runs after format",
+                    "Runs last"
+                  ],
+                  "title": "Stage",
+                  "description": "When the command runs after a write or edit."
+                },
+                "command": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Command",
+                  "description": "The binary to run.",
+                  "examples": [
+                    "custom-linter"
+                  ]
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "examples": [
+                      "{path}"
+                    ]
+                  },
+                  "title": "Arguments",
+                  "description": "{path} and {root} expand without a shell.",
+                  "default": []
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Runs the command.",
+                  "default": true
+                }
+              },
+              "required": [
+                "name",
+                "language",
+                "stage",
+                "command"
+              ]
+            },
+            "title": "Commands",
+            "description": "Add commands, or replace detected ones by name. Ignored in an untrusted project file.",
+            "default": []
+          },
+          "lsp": {
+            "type": "object",
+            "properties": {
+              "servers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "title": "Name",
+                      "description": "Names the server in findings; the command without it.",
+                      "examples": [
+                        "rust-analyzer"
+                      ]
+                    },
+                    "plugin": {
+                      "type": "string",
+                      "title": "Owner",
+                      "description": "The owner of the entry, such as plugin@marketplace.",
+                      "examples": [
+                        "zig-lsp@acme"
+                      ]
+                    },
+                    "command": {
+                      "type": "string",
+                      "minLength": 1,
+                      "title": "Command",
+                      "description": "The server binary.",
+                      "examples": [
+                        "rust-analyzer"
+                      ]
+                    },
+                    "args": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "examples": [
+                          "--stdio"
+                        ]
+                      },
+                      "title": "Arguments",
+                      "description": "Arguments, without a shell.",
+                      "default": []
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "examples": [
+                          "rust"
+                        ]
+                      },
+                      "title": "Languages",
+                      "description": "Lens languages the server checks; a server needs these or extensionToLanguage.",
+                      "examples": [
+                        [
+                          "rust"
+                        ]
+                      ]
+                    },
+                    "extensionToLanguage": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": "Extensions",
+                      "description": "A file extension such as .zig to the LSP language ID Lens sends.",
+                      "examples": [
+                        {
+                          ".zig": "zig"
+                        }
+                      ]
+                    },
+                    "env": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "title": "Environment",
+                      "description": "Variables added to the pi environment of the server.",
+                      "default": {}
+                    },
+                    "initializationOptions": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {}
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {}
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ],
+                      "title": "Init options",
+                      "description": "Sent in initialize."
+                    },
+                    "settings": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {}
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {}
+                              },
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ],
+                      "title": "Server settings",
+                      "description": "Sent in workspace/didChangeConfiguration and answers workspace/configuration."
+                    },
+                    "workspaceFolder": {
+                      "type": "string",
+                      "title": "Workspace folder",
+                      "description": "The server root and working directory, relative to the cwd; the project root without it.",
+                      "x-suggest": "path",
+                      "examples": [
+                        "."
+                      ]
+                    },
+                    "startupTimeout": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "title": "Startup timeout",
+                      "description": "Milliseconds to wait for the initialize response.",
+                      "examples": [
+                        10000
+                      ]
+                    },
+                    "requestTimeout": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "title": "Request timeout",
+                      "description": "Milliseconds to wait for each other response.",
+                      "examples": [
+                        10000
+                      ]
+                    },
+                    "shutdownTimeout": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "title": "Shutdown timeout",
+                      "description": "Milliseconds to wait after shutdown and exit; more than 5000 counts as 5000.",
+                      "default": 500
+                    },
+                    "diagnostics": {
+                      "type": "boolean",
+                      "title": "After edits",
+                      "description": "With false, only lens_diagnostics with source lsp runs the server.",
+                      "default": true
+                    },
+                    "transport": {
+                      "type": "string",
+                      "enum": [
+                        "stdio",
+                        "socket"
+                      ],
+                      "title": "Transport",
+                      "description": "Lens runs both over stdio.",
+                      "default": "stdio"
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "title": "Enabled",
+                      "description": "Runs the server.",
+                      "default": true
+                    }
+                  },
+                  "required": [
+                    "command"
+                  ]
+                },
+                "title": "LSP servers",
+                "description": "Stdio LSP servers that check files after a write or edit.",
+                "default": []
+              }
+            },
+            "title": "LSP",
+            "description": "Ignored in an untrusted project file."
+          }
+        }
+      }
+    },
+    {
+      "id": "servers",
+      "title": "lens-lsp.json",
+      "description": "LSP servers other extensions add. The project file needs a trusted project. A change applies at the next scan.",
+      "location": {
+        "kind": "file",
+        "path": "ext/lens-lsp.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "servers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "plugin": {
+                  "type": "string",
+                  "title": "Owner",
+                  "description": "The owner of the entry, such as plugin@marketplace.",
+                  "examples": [
+                    "zig-lsp@acme"
+                  ]
+                },
+                "command": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Command",
+                  "description": "The server binary.",
+                  "examples": [
+                    "rust-analyzer"
+                  ]
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "examples": [
+                      "--stdio"
+                    ]
+                  },
+                  "title": "Arguments",
+                  "description": "Arguments, without a shell.",
+                  "default": []
+                },
+                "languages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "examples": [
+                      "rust"
+                    ]
+                  },
+                  "title": "Languages",
+                  "description": "Lens languages the server checks; a server needs these or extensionToLanguage.",
+                  "examples": [
+                    [
+                      "rust"
+                    ]
+                  ]
+                },
+                "extensionToLanguage": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": "Extensions",
+                  "description": "A file extension such as .zig to the LSP language ID Lens sends.",
+                  "examples": [
+                    {
+                      ".zig": "zig"
+                    }
+                  ]
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Environment",
+                  "description": "Variables added to the pi environment of the server.",
+                  "default": {}
+                },
+                "initializationOptions": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {}
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ],
+                  "title": "Init options",
+                  "description": "Sent in initialize."
+                },
+                "settings": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {}
+                          },
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ],
+                  "title": "Server settings",
+                  "description": "Sent in workspace/didChangeConfiguration and answers workspace/configuration."
+                },
+                "workspaceFolder": {
+                  "type": "string",
+                  "title": "Workspace folder",
+                  "description": "The server root and working directory, relative to the cwd; the project root without it.",
+                  "x-suggest": "path",
+                  "examples": [
+                    "."
+                  ]
+                },
+                "startupTimeout": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "title": "Startup timeout",
+                  "description": "Milliseconds to wait for the initialize response.",
+                  "examples": [
+                    10000
+                  ]
+                },
+                "requestTimeout": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "title": "Request timeout",
+                  "description": "Milliseconds to wait for each other response.",
+                  "examples": [
+                    10000
+                  ]
+                },
+                "shutdownTimeout": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "title": "Shutdown timeout",
+                  "description": "Milliseconds to wait after shutdown and exit; more than 5000 counts as 5000.",
+                  "default": 500
+                },
+                "diagnostics": {
+                  "type": "boolean",
+                  "title": "After edits",
+                  "description": "With false, only lens_diagnostics with source lsp runs the server.",
+                  "default": true
+                },
+                "transport": {
+                  "type": "string",
+                  "enum": [
+                    "stdio",
+                    "socket"
+                  ],
+                  "title": "Transport",
+                  "description": "Lens runs both over stdio.",
+                  "default": "stdio"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Runs the server.",
+                  "default": true
+                }
+              },
+              "required": [
+                "command"
+              ]
+            },
+            "title": "Servers",
+            "description": "Server name to server; an invalid entry is skipped with a notice.",
+            "examples": [
+              {
+                "plugin_zig-lsp_zls": {
+                  "plugin": "zig-lsp@acme",
+                  "command": "zls",
+                  "extensionToLanguage": {
+                    ".zig": "zig"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

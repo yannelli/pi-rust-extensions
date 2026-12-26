@@ -1,0 +1,86 @@
+{
+  "usages": [],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "ask-user-question.json",
+      "description": "The project file wins per key, after the upstream rpiv-ask-user-question config. Keys apply at the next question.",
+      "location": {
+        "kind": "file",
+        "path": "ext/ask-user-question.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "collapseKey": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Collapse key",
+            "description": "A pi key spec such as alt+o that shrinks the panel, or off; an invalid spec uses the default.",
+            "default": "ctrl+]",
+            "examples": [
+              "alt+o",
+              "f9",
+              "off"
+            ]
+          },
+          "notesKey": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Notes key",
+            "description": "One character as typed, or a key spec other than a navigation key.",
+            "default": "n",
+            "examples": [
+              "m",
+              "ctrl+n"
+            ]
+          },
+          "guidance": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "x-multiline": true,
+                "title": "Tool description",
+                "description": "The description the model sees for ask_user_question.",
+                "default": "Ask structured questions when user decisions are needed to proceed."
+              },
+              "promptSnippet": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "x-multiline": true,
+                "title": "Prompt snippet",
+                "description": "The line the system prompt shows for the tool.",
+                "default": "Ask for user decisions"
+              },
+              "promptGuidelines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "x-multiline": true
+                },
+                "minItems": 1,
+                "title": "Prompt guidelines",
+                "description": "Guidelines the system prompt lists for the tool; every entry must be text.",
+                "default": [
+                  "Group clarifying questions in one ask_user_question call. Put a recommended option first with \"(Recommended)\" appended to its label. The UI adds custom input; Esc cancels."
+                ]
+              }
+            },
+            "title": "Tool guidance",
+            "description": "Replaces the built-in tool texts; read when the extension starts."
+          }
+        }
+      }
+    }
+  ]
+}

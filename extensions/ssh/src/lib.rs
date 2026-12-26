@@ -1,5 +1,7 @@
 mod command;
 mod config;
+#[cfg(test)]
+mod describe;
 mod process;
 mod remote;
 mod ui;

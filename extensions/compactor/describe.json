@@ -1,0 +1,304 @@
+{
+  "usages": [
+    [
+      "unipi:compact-vcc",
+      {
+        "args": [
+          {
+            "name": "keep:N",
+            "description": "Keep the last N user turns; 1 without it",
+            "type": "string",
+            "required": false
+          }
+        ]
+      }
+    ],
+    [
+      "unipi:compact-by-llm",
+      {
+        "args": [
+          {
+            "name": "focus",
+            "description": "What the summary should focus on",
+            "type": "text",
+            "required": false
+          }
+        ]
+      }
+    ],
+    [
+      "unipi:session-recall",
+      {
+        "args": [
+          {
+            "name": "query",
+            "description": "Keywords or a regex; scope:all adds edited turns, page:N picks a page",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "agent": true
+      }
+    ],
+    [
+      "unipi:compact-stats",
+      {}
+    ],
+    [
+      "unipi:compact-doctor",
+      {}
+    ],
+    [
+      "unipi:compact-help",
+      {}
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "compactor.json",
+      "description": "The project file deep-merges over the global one. A change applies at the next compaction.",
+      "location": {
+        "kind": "file",
+        "path": "ext/compactor.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "vcc",
+                  "llm"
+                ],
+                "x-enumDescriptions": [
+                  "Lossless structured summary, no model call",
+                  "Model-written summary"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "jev"
+                ],
+                "title": "Alias",
+                "description": "Old name of vcc",
+                "deprecated": true
+              }
+            ],
+            "title": "Method",
+            "description": "How automatic compactions summarize.",
+            "default": "vcc"
+          },
+          "piCompact": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "follow",
+                  "vcc",
+                  "llm"
+                ],
+                "x-enumDescriptions": [
+                  "Same as method",
+                  "Lossless structured summary, no model call",
+                  "Model-written summary"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "jev"
+                ],
+                "title": "Alias",
+                "description": "Old name of vcc",
+                "deprecated": true
+              }
+            ],
+            "title": "pi /compact",
+            "description": "What pi's own /compact does.",
+            "default": "follow"
+          },
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "pi",
+              "percent"
+            ],
+            "x-enumDescriptions": [
+              "pi's own context limit",
+              "thresholdPercent of the context window"
+            ],
+            "title": "Trigger",
+            "description": "When automatic compaction starts.",
+            "default": "pi"
+          },
+          "thresholdPercent": {
+            "type": "number",
+            "title": "Threshold percent",
+            "description": "Context percent for the percent trigger, held between 1 and 99.",
+            "default": 80
+          },
+          "notify": {
+            "type": "boolean",
+            "title": "Notify",
+            "description": "Card entries and notices for automatic compactions.",
+            "default": true
+          },
+          "smartKeepTail": {
+            "type": "boolean",
+            "title": "Smart keep tail",
+            "description": "Keeps more turns while the kept tail is small.",
+            "default": true
+          },
+          "summaryBudgetTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Summary budget",
+            "description": "Summary size in tokens; 0 scales with the history.",
+            "default": 0
+          },
+          "summarySections": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "activeWork",
+                "requests",
+                "state",
+                "decisions",
+                "files",
+                "commits",
+                "errors",
+                "lessons",
+                "transcript"
+              ]
+            },
+            "uniqueItems": true,
+            "title": "Summary sections",
+            "description": "The sections a vcc summary has.",
+            "default": [
+              "activeWork",
+              "requests",
+              "state",
+              "decisions",
+              "files",
+              "commits",
+              "errors",
+              "lessons",
+              "transcript"
+            ]
+          },
+          "cooldownMs": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Cooldown ms",
+            "description": "Minimum time between percent triggers.",
+            "default": 60000
+          },
+          "repeatMinGrowthTokens": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Repeat growth tokens",
+            "description": "Growth needed to trigger again above the threshold.",
+            "default": 4000
+          },
+          "llmInstructions": {
+            "type": "string",
+            "x-multiline": true,
+            "title": "LLM instructions",
+            "description": "Extra instructions for model summaries.",
+            "default": ""
+          },
+          "debug": {
+            "type": "boolean",
+            "title": "Debug",
+            "description": "Writes the last plan to ext/compactor/debug.json; read from the global file only.",
+            "default": false
+          },
+          "overrideDefaultCompaction": {
+            "type": "boolean",
+            "title": "Override compaction",
+            "description": "false sets method to llm.",
+            "deprecated": true
+          },
+          "autoCompaction": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "thresholdPercent": {
+                "type": "number"
+              },
+              "notify": {
+                "type": "boolean"
+              },
+              "cooldownMs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "repeatMinGrowthTokens": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "title": "Auto compaction",
+            "description": "enabled true sets trigger to percent; the other keys fill the same top-level keys.",
+            "deprecated": true
+          },
+          "sections": {
+            "type": "object",
+            "properties": {
+              "activeWork": {
+                "type": "boolean",
+                "default": true
+              },
+              "requests": {
+                "type": "boolean",
+                "default": true
+              },
+              "state": {
+                "type": "boolean",
+                "default": true
+              },
+              "decisions": {
+                "type": "boolean",
+                "default": true
+              },
+              "files": {
+                "type": "boolean",
+                "default": true
+              },
+              "commits": {
+                "type": "boolean",
+                "default": true
+              },
+              "errors": {
+                "type": "boolean",
+                "default": true
+              },
+              "lessons": {
+                "type": "boolean",
+                "default": true
+              },
+              "transcript": {
+                "type": "boolean",
+                "default": true
+              }
+            },
+            "title": "Sections",
+            "description": "false turns a section off when the file has no summarySections.",
+            "deprecated": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 mod ask;
 mod codex;
 mod codex_config;
+#[cfg(test)]
+mod describe;
 mod evaluate;
 mod fence;
 mod file_rules;

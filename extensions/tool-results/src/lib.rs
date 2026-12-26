@@ -8,6 +8,8 @@ pub mod blobs;
 pub mod clean;
 mod commands;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod expand;
 pub mod files;
 mod glob;

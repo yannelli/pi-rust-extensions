@@ -12,6 +12,8 @@ pub mod clipboard;
 pub mod commands;
 pub mod config;
 pub mod debug_log;
+#[cfg(test)]
+mod describe;
 pub mod hooks;
 pub mod host_glue;
 pub mod ledger;

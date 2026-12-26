@@ -1,0 +1,233 @@
+{
+  "usages": [
+    [
+      "todo-tree",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Show the tree as text"
+          },
+          {
+            "name": "settings",
+            "description": "Open Settings, or set one key",
+            "args": [
+              {
+                "name": "key",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "widget"
+                  },
+                  {
+                    "value": "collapsed"
+                  },
+                  {
+                    "value": "maxLines"
+                  },
+                  {
+                    "value": "notify"
+                  },
+                  {
+                    "value": "warn"
+                  },
+                  {
+                    "value": "stalePercent"
+                  },
+                  {
+                    "value": "overrideTodo"
+                  },
+                  {
+                    "value": "guide"
+                  }
+                ]
+              },
+              {
+                "name": "value",
+                "description": "on or off, a number, or a notify mode",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "comment",
+            "description": "Add a note to a task as the user",
+            "args": [
+              {
+                "name": "id",
+                "type": "integer",
+                "required": true
+              },
+              {
+                "name": "text",
+                "type": "text",
+                "required": true
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ],
+    [
+      "todos",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Show the tree as text"
+          },
+          {
+            "name": "settings",
+            "description": "Open Settings, or set one key",
+            "args": [
+              {
+                "name": "key",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "widget"
+                  },
+                  {
+                    "value": "collapsed"
+                  },
+                  {
+                    "value": "maxLines"
+                  },
+                  {
+                    "value": "notify"
+                  },
+                  {
+                    "value": "warn"
+                  },
+                  {
+                    "value": "stalePercent"
+                  },
+                  {
+                    "value": "overrideTodo"
+                  },
+                  {
+                    "value": "guide"
+                  }
+                ]
+              },
+              {
+                "name": "value",
+                "description": "on or off, a number, or a notify mode",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "panel": true,
+            "changes": true
+          },
+          {
+            "name": "comment",
+            "description": "Add a note to a task as the user",
+            "args": [
+              {
+                "name": "id",
+                "type": "integer",
+                "required": true
+              },
+              {
+                "name": "text",
+                "type": "text",
+                "required": true
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "todo-tree.json",
+      "description": "Global only. An invalid value makes the whole file fall back to the defaults. Running agents read a change at their next prompt.",
+      "location": {
+        "kind": "file",
+        "path": "ext/todo-tree.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "widget": {
+            "type": "boolean",
+            "title": "Show widget",
+            "description": "Show the widget in the main TUI.",
+            "default": true
+          },
+          "collapsed": {
+            "type": "boolean",
+            "title": "Collapse widget",
+            "description": "Show only progress and active work.",
+            "default": false
+          },
+          "maxLines": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 20,
+            "title": "Widget lines",
+            "description": "Rows of the expanded widget; values outside 3 to 20 are clamped.",
+            "default": 8
+          },
+          "notify": {
+            "type": "string",
+            "enum": [
+              "nextTurn",
+              "nextItem",
+              "off"
+            ],
+            "x-enumDescriptions": [
+              "At the next prompt or after a tool batch",
+              "At next, get, or starting a task",
+              "Keep notes in the thread"
+            ],
+            "title": "Notify agent",
+            "description": "When new notes reach the agent.",
+            "default": "nextTurn"
+          },
+          "warn": {
+            "type": "boolean",
+            "title": "Warn on stale work",
+            "description": "Ask the agent once to check stale work before its final answer.",
+            "default": false
+          },
+          "stalePercent": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "title": "Stale percent",
+            "description": "Percent of visible leaves that must be open and unchanged.",
+            "default": 60
+          },
+          "overrideTodo": {
+            "type": "boolean",
+            "title": "Replace stock todo",
+            "description": "Use todo and /todos instead of the stock extension. Applies after /reload.",
+            "default": false
+          },
+          "guide": {
+            "type": "boolean",
+            "title": "Planning guide",
+            "description": "Add planning rules for the tool to the system prompt.",
+            "default": false
+          }
+        }
+      }
+    }
+  ]
+}

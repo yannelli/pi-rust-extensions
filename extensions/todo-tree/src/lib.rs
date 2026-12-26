@@ -3,6 +3,8 @@
 mod board;
 mod config;
 mod delegate;
+#[cfg(test)]
+mod describe;
 pub use delegate::{Assignment, delegate};
 mod disk;
 mod guide;

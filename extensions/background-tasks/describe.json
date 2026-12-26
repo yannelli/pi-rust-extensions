@@ -1,0 +1,146 @@
+{
+  "usages": [
+    [
+      "bg",
+      {
+        "args": [
+          {
+            "name": "command",
+            "description": "Shell command to run in the session cwd",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "options": [
+          {
+            "name": "--survive-reload",
+            "description": "Keep running across /reload (default)",
+            "group": "reload"
+          },
+          {
+            "name": "--no-survive-reload",
+            "description": "Stop at /reload",
+            "group": "reload"
+          },
+          {
+            "name": "--agent",
+            "description": "Mark the task as an LLM or agent process"
+          },
+          {
+            "name": "--name",
+            "description": "Task name; quote it when it has spaces",
+            "value": {
+              "name": "name",
+              "type": "string",
+              "required": true
+            }
+          }
+        ]
+      }
+    ],
+    [
+      "tasks",
+      {
+        "args": [
+          {
+            "name": "id",
+            "description": "Open the logs of this task (id or unique prefix)",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "widget",
+            "description": "Change the widget below the editor",
+            "args": [
+              {
+                "name": "mode",
+                "type": "string",
+                "required": false,
+                "choices": [
+                  {
+                    "value": "toggle",
+                    "description": "Switch between one line and the list"
+                  },
+                  {
+                    "value": "collapse",
+                    "description": "One line"
+                  },
+                  {
+                    "value": "expand",
+                    "description": "List of up to 20 tasks"
+                  },
+                  {
+                    "value": "auto",
+                    "description": "One line with more than 3 running tasks"
+                  }
+                ],
+                "default": "toggle"
+              }
+            ]
+          }
+        ],
+        "panel": true
+      }
+    ],
+    [
+      "bg-tasks",
+      {
+        "args": [
+          {
+            "name": "id",
+            "description": "Open the logs of this task (id or unique prefix)",
+            "type": "string",
+            "required": false
+          }
+        ],
+        "panel": true
+      }
+    ],
+    [
+      "jobs",
+      {}
+    ],
+    [
+      "logs",
+      {
+        "args": [
+          {
+            "name": "id",
+            "description": "Task id or unique prefix",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "maxBytes",
+            "description": "Bytes of the output tail, at most 50 KB",
+            "type": "integer",
+            "required": false,
+            "default": "51200"
+          }
+        ]
+      }
+    ],
+    [
+      "kill",
+      {
+        "args": [
+          {
+            "name": "id",
+            "description": "Running task id or unique prefix",
+            "type": "string",
+            "required": true
+          }
+        ]
+      }
+    ],
+    [
+      "bg-clear",
+      {
+        "changes": true
+      }
+    ]
+  ],
+  "settings": []
+}

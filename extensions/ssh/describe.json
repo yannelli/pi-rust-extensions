@@ -1,0 +1,213 @@
+{
+  "usages": [
+    [
+      "ssh",
+      {
+        "subcommands": [
+          {
+            "name": "remote",
+            "description": "Run built-in bash through a profile",
+            "args": [
+              {
+                "name": "profile",
+                "description": "A configured, enabled profile",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "off",
+            "description": "Run bash locally again"
+          },
+          {
+            "name": "connect",
+            "description": "Open the shared connection",
+            "args": [
+              {
+                "name": "profile",
+                "description": "A configured, enabled profile",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "disconnect",
+            "description": "Close the shared connection",
+            "args": [
+              {
+                "name": "profile",
+                "description": "A configured profile",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "test",
+            "description": "Test the connection",
+            "args": [
+              {
+                "name": "profile",
+                "description": "A configured, enabled profile",
+                "type": "string",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "panel": true,
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "ssh.json",
+      "description": "Project keys override global keys; the project file applies in a trusted project. Each use reads it again.",
+      "location": {
+        "kind": "file",
+        "path": "ext/ssh.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "controlPersist": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Control persist",
+            "description": "Seconds an idle shared connection stays open.",
+            "default": 600
+          },
+          "profiles": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^-\\s][^\\s]*$",
+                  "title": "Host",
+                  "description": "Host name or address; no spaces and no leading dash.",
+                  "examples": [
+                    "dev.example.com"
+                  ]
+                },
+                "user": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "examples": [
+                        "developer"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "User",
+                  "description": "Remote user; ssh's default without it."
+                },
+                "port": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 65535,
+                  "title": "Port",
+                  "default": 22
+                },
+                "identityFile": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "examples": [
+                        "/home/developer/.ssh/id_ed25519"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Identity file",
+                  "description": "Absolute path of a local private key."
+                },
+                "jumpHost": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "examples": [
+                        "bastion.example.com"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Jump host",
+                  "description": "Passed to ssh -J."
+                },
+                "cwd": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "examples": [
+                        "/srv/app"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Remote directory",
+                  "description": "Directory commands start in when the call gives none."
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Environment",
+                  "description": "Variables exported before each command; names are letters, digits, and _ and do not start with a digit.",
+                  "default": {}
+                },
+                "options": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "SSH options",
+                  "description": "OpenSSH option names (letters only) to values; Control*, BatchMode, RequestTTY, RemoteCommand, SessionType, ForkAfterAuthentication, and StdinNull are not allowed.",
+                  "default": {}
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "A disabled profile cannot run commands.",
+                  "default": true
+                }
+              },
+              "required": [
+                "host"
+              ],
+              "additionalProperties": false
+            },
+            "title": "Profiles",
+            "description": "Profile names (no control characters) to profiles.",
+            "default": {}
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}
