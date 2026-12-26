@@ -95,6 +95,8 @@ pub struct StatusSnapshot {
     /// Absent on hosts that do not report Fast Mode.
     pub fast_mode: Option<FastMode>,
     pub routed: Option<(String, Option<String>)>,
+    /// The login of pi's latest request for the model, such as `anthropic-2`.
+    pub auth_provider: Option<String>,
     pub subscription: bool,
     pub run_state: RunState,
     pub version: String,
@@ -113,6 +115,13 @@ pub struct Extras {
     pub auto_compact: bool,
     pub version: String,
     pub context_parts: Vec<u64>,
+}
+
+/// `sessionStats.authProvider` of the footer data; `None` before the first request and on hosts
+/// without it.
+pub fn auth_provider(footer: Option<&Value>) -> Option<String> {
+    let login = footer?["sessionStats"]["authProvider"].as_str()?;
+    (!login.is_empty()).then(|| login.to_owned())
 }
 
 fn u64_at(value: &Value, key: &str) -> Option<u64> {
@@ -205,6 +214,7 @@ impl StatusSnapshot {
             thinking: ctx.thinking_level.clone().unwrap_or_else(|| "off".into()),
             fast_mode,
             routed,
+            auth_provider: auth_provider(ctx.footer.as_ref()),
             subscription: stats["subscription"] == true,
             run_state: if extras.compacting {
                 RunState::Compacting
