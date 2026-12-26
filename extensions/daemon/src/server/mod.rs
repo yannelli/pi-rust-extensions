@@ -108,7 +108,7 @@ pub fn run(options: Options) -> ExitCode {
 
 async fn serve(options: Options) -> io::Result<()> {
     let token = options.paths.token()?;
-    let daemon = Arc::new(Daemon::load(options, token));
+    let daemon = Arc::new(Daemon::load(options, token)?);
     let mut listener = Listener::bind(&daemon.paths)?;
     dlog!(
         "pi daemon {} (pid {}) listens on {} ({})",
@@ -175,18 +175,23 @@ async fn wait_for_signal(stop: CancellationToken) {
 }
 
 impl Daemon {
-    fn load(options: Options, token: String) -> Daemon {
+    fn load(options: Options, token: String) -> io::Result<Daemon> {
         let (config, warning) = Config::load(&options.paths.config);
         if let Some(warning) = &warning {
             dlog!("config: {warning}");
         }
         let now = now_ms();
-        let sessions = crate::saved::read(&options.paths.registry)
+        let saved = crate::saved::read(&options.paths.registry).or_else(|err| {
+            let kept = crate::saved::set_aside(&options.paths.registry)?;
+            dlog!("{err}; moved it to {}", kept.display());
+            io::Result::Ok(Vec::new())
+        })?;
+        let sessions = saved
             .into_iter()
             .map(|info| Arc::new(Session::new(info, BTreeMap::new(), String::new())))
             .collect();
         let (bus, _) = broadcast::channel(1024);
-        Daemon {
+        Ok(Daemon {
             paths: options.paths,
             config: RwLock::new(config),
             config_warning: Mutex::new(warning),
@@ -200,7 +205,7 @@ impl Daemon {
             dirty: AtomicBool::new(true),
             token,
             idle_since: Mutex::new(None),
-        }
+        })
     }
 
     pub fn config(&self) -> Config {

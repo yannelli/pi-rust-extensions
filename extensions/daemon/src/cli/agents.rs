@@ -215,7 +215,7 @@ pub async fn list(paths: &Paths, mut args: Args) -> Outcome {
     args.positionals()?;
     let mut sessions = match running(paths).await? {
         Some(client) => client.list().await.map_err(|err| err.to_string())?,
-        None => crate::saved::read(&paths.registry),
+        None => crate::saved::read(&paths.registry)?,
     };
     if let Some(dir) = cwd {
         let dir = util::canonical(&dir).map_err(|err| format!("{dir}: {err}"))?;
