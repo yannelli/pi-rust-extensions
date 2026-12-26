@@ -290,8 +290,24 @@ async fn background_parallel_tasks_report_started_children_and_results() {
         "one subagent_result per child before the notice"
     );
     assert_eq!(notice["customType"], "subagent-notify");
+    assert_eq!(
+        details["asyncDir"],
+        json!(d.agent.join("ext/subagents/runs").join(ids[0]))
+    );
+    let content = notice["content"].as_str().unwrap();
     let details = &notice["details"];
+    assert_eq!(details["runs"].as_array().unwrap().len(), 2);
     for run in details["runs"].as_array().unwrap() {
+        let dir = d
+            .agent
+            .join("ext/subagents/runs")
+            .join(run["id"].as_str().unwrap());
+        let pair = format!(
+            "Retention-managed async directory: {}\nSession file: {}",
+            dir.display(),
+            dir.join("session.jsonl").display()
+        );
+        assert!(content.contains(&pair), "{content}");
         let session = std::path::Path::new(run["sessionFile"].as_str().unwrap());
         assert!(session.is_file(), "{}", session.display());
     }

@@ -351,7 +351,8 @@ pub fn notify_text(runs: &[Run]) -> String {
     for run in runs {
         lines.push(format!(
             "Retention-managed async directory: {}",
-            run.call_dir().display()
+            // Batch siblings share the call directory. Resumes reuse an older session file.
+            run.call_dir().with_file_name(&run.id).display()
         ));
         lines.push(format!("Session file: {}", run.session_file.display()));
     }
