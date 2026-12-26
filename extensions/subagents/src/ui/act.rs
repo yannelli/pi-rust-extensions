@@ -115,6 +115,7 @@ impl State {
         let shown = self.shown_runs(runs);
         if self.runs.detail.is_none() {
             match key {
+                Key::Tab if self.setup.background => return Effect::Background,
                 Key::Tab | Key::BackTab => {
                     self.tab = Tab::Agents;
                     return Effect::None;

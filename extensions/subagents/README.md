@@ -1,6 +1,6 @@
 # pi-ext-subagents
 
-Created 2026-10-30. Last updated 2026-12-23.
+Created 2026-10-30. Last updated 2026-12-26.
 
 Runs tasks in child pi processes. Three built-in agents: `explore` (read-only search), `build` (full tools), and `advisor` (read-only review with a recommendation). You can change them and add your own. Run it with `pi-rust-ext subagents`. Simplified from `pi-subagents`.
 
@@ -91,7 +91,7 @@ You review code...
 
 ## Command `/agents`
 
-`/agents` opens one panel. The header has two tabs, Agents and Runs (`tab` switches). `/agents runs` opens the Runs tab, and `/agents <name>` opens the form of that agent.
+`/agents` opens one panel. The header has two tabs, Agents and Runs (`tab` switches). `/agents runs` opens the Runs tab, and `/agents <name>` opens the form of that agent. With the [`daemon`](../daemon/README.md) extension, the header has a third tab, Background. It and `/agents background` show the background agents of that extension, through a `daemon:agents` message on `pi.events`.
 
 The Agents tab shows the list on the left and the form of the selected agent on the right (stacked on terminals narrower than 100 columns). Each list row has the name, a source badge (`built-in`, `global`, `project`, or `plugin <name>` for an agent that `claude-marketplace` staged), `✎ <scope>` when a file in that scope overrides a built-in or a lower file, the model, and the exposure. The form shows every field: name, description, model, thinking, tools, denied tools (`disallowedTools`), max turns, prompt mode, exposure, and prompt. Below it are the file path, the layers, the line that the `subagents` system prompt section shows for the agent, and its recent runs.
 

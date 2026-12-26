@@ -66,8 +66,13 @@ fn build(app: App) -> Extension {
             let app = complete_app.clone();
             async move {
                 let names = app.agents(&host).into_iter().map(|a| a.name);
-                let words = ["runs".to_owned(), "list".to_owned()].into_iter().chain(names);
+                let mut words = vec!["runs".to_owned(), "list".to_owned()];
+                if ui::has_background(&host).await {
+                    words.push("background".to_owned());
+                }
+                words.extend(names);
                 let items = words
+                    .into_iter()
                     .filter(|item| item.starts_with(prefix.trim()))
                     .map(pi_ext_sdk::CompletionItem::new)
                     .collect();
@@ -144,6 +149,7 @@ async fn agents_command(app: App, args: String, ctx: CommandCtx) -> Result<()> {
         return host.notify_info(text).await;
     }
     let start = match sub {
+        "background" if ui::has_background(&host).await => return ui::show_background(&host).await,
         "runs" => ui::Start::Runs,
         "" => ui::Start::Agents(None),
         name => ui::Start::Agents(Some(registry::sanitize_name(name))),

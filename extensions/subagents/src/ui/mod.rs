@@ -133,6 +133,19 @@ async fn tools(host: &Host) -> Vec<Item> {
     tools.collect()
 }
 
+/// Whether the `daemon` extension runs in this pi. It opens its view of the background agents for
+/// a `daemon:agents` message, because `/agents` belongs to this extension.
+pub async fn has_background(host: &Host) -> bool {
+    let commands = host.all_commands().await.unwrap_or_default();
+    ["daemon", "background"]
+        .iter()
+        .all(|name| commands.iter().any(|command| command["name"] == *name))
+}
+
+pub async fn show_background(host: &Host) -> Result<()> {
+    host.emit("daemon:agents", serde_json::json!({})).await
+}
+
 /// Newest runs first.
 fn ordered(app: &App) -> Vec<Run> {
     let mut runs = app.runs.all();
@@ -148,6 +161,7 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
         tools: tools(&host).await,
         advertise: app.config(&host).advertise,
         context_entries: crate::context::host_supports(&host),
+        background: has_background(&host).await,
     };
     let paint = Paint::load(&host).await;
     let mut state = State::new(setup);
@@ -185,6 +199,10 @@ pub async fn open(app: App, host: Host, start: Start) -> Result<()> {
         match state.key(&key, &runs) {
             Effect::None => {}
             Effect::Close => break,
+            Effect::Background => {
+                screen.panel.close(Value::Null).await?;
+                return show_background(&host).await;
+            }
             Effect::CancelRun(id) => {
                 app.runs.cancel(&id);
             }

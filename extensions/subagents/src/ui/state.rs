@@ -30,9 +30,17 @@ pub enum Focus {
 pub enum Effect {
     None,
     Close,
-    EditPrompt { title: String, text: String },
-    EditFile { path: PathBuf, text: String },
+    EditPrompt {
+        title: String,
+        text: String,
+    },
+    EditFile {
+        path: PathBuf,
+        text: String,
+    },
     CancelRun(String),
+    /// Close and show the background agents of the `daemon` extension.
+    Background,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +60,8 @@ pub struct Setup {
     pub advertise: bool,
     /// pi lists agents as context entries, so changes need `/reload`.
     pub context_entries: bool,
+    /// The `daemon` extension shows its background agents behind a tab of this panel.
+    pub background: bool,
 }
 
 pub struct State {
@@ -228,6 +238,7 @@ impl State {
                 self.filter.clear();
                 self.sync();
             }
+            Key::BackTab if self.setup.background => return Effect::Background,
             Key::Tab | Key::BackTab => self.open_runs(None),
             k if k.is_cancel() => return Effect::Close,
             _ => return self.action_key(key),

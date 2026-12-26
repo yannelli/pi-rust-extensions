@@ -72,6 +72,7 @@ pub fn state(f: &Fixture) -> State {
         tools: tools.map(|t| Item::new(t, "")).to_vec(),
         advertise: true,
         context_entries: false,
+        background: false,
     })
 }
 
@@ -418,4 +419,21 @@ fn search_filters_the_list() {
     );
     keys(&mut s, &[Key::Escape]);
     assert_eq!(s.visible().len(), 5);
+}
+
+#[test]
+fn the_background_tab_leaves_for_the_agents_of_the_daemon_extension() {
+    let f = fixture();
+    let mut s = state(&f);
+    assert!(!screen(&s, 100).contains("Background"));
+    assert_eq!(keys(&mut s, &[Key::Tab, Key::Tab]), Effect::None);
+    assert_eq!(
+        s.tab,
+        Tab::Agents,
+        "without the daemon, tab switches two tabs"
+    );
+    s.setup.background = true;
+    assert!(screen(&s, 100).contains("Runs  Background"));
+    assert_eq!(s.key(&Key::BackTab, &[]), Effect::Background);
+    assert_eq!(keys(&mut s, &[Key::Tab, Key::Tab]), Effect::Background);
 }
