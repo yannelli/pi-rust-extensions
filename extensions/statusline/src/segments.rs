@@ -107,9 +107,7 @@ impl Segment {
                     Role::ContextOk
                 }
             }
-            Segment::Usage | Segment::UsageReset => {
-                usage::segment_role(snapshot.model.as_ref().map(|model| model.provider.as_str()))
-            }
+            Segment::Usage | Segment::UsageReset => usage::segment_role(snapshot),
             Segment::Version | Segment::User | Segment::Host | Segment::Fill => Role::Meta,
             Segment::RunState => Role::State,
             Segment::Time => Role::Time,
@@ -259,8 +257,8 @@ pub fn segment_text(segment: Segment, snapshot: &StatusSnapshot) -> Option<Strin
             let percent = percent.clamp(0.0, 100.0);
             Some(format!("{} {percent:.0}%", braille_bar(percent)))
         }
-        Segment::Usage => usage::segment_text(&snapshot.model.as_ref()?.provider, false),
-        Segment::UsageReset => usage::segment_text(&snapshot.model.as_ref()?.provider, true),
+        Segment::Usage => usage::segment_text(snapshot, false),
+        Segment::UsageReset => usage::segment_text(snapshot, true),
         Segment::Version => {
             (!snapshot.version.is_empty()).then(|| format!("v{}", snapshot.version))
         }
