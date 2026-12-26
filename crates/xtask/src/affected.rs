@@ -43,7 +43,8 @@ pub fn since(tag: &str) -> Result<BTreeSet<String>, String> {
 }
 
 fn runtime_file(path: &str) -> bool {
-    if matches!(path, "Cargo.toml" | "build.rs") {
+    // `describe.json` is embedded in the binary for `--describe`.
+    if matches!(path, "Cargo.toml" | "build.rs" | "describe.json") {
         return true;
     }
     if path.starts_with("skills/") || path.starts_with("swift/") {
@@ -147,6 +148,8 @@ mod tests {
             "extensions/workflows/skills/format.md",
             "extensions/computer-use/swift/main.swift",
             "extensions/hooks/Cargo.toml",
+            "extensions/lens/describe.json",
+            "extensions/deferred/src/describe_tests.rs",
             "extensions/chrome/src/snapshot.js",
             "extensions/goal/src/tests.rs",
             "extensions/goal/src/ui/tests/render.rs",
@@ -162,6 +165,7 @@ mod tests {
                 "chrome".into(),
                 "computer-use".into(),
                 "hooks".into(),
+                "lens".into(),
                 "workflows".into(),
             ])
         );

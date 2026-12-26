@@ -2,6 +2,8 @@
 //! API at `<host>/v1`), and manages models with `/ollama`.
 
 pub mod client;
+#[cfg(test)]
+mod describe;
 pub mod discovery;
 pub mod panel;
 pub mod state;

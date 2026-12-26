@@ -1,0 +1,63 @@
+{
+  "usages": [
+    [
+      "timers",
+      {
+        "subcommands": [
+          {
+            "name": "cancel",
+            "description": "Remove a heartbeat or schedule",
+            "args": [
+              {
+                "name": "id",
+                "description": "A heartbeat or schedule id",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "clear",
+            "description": "Remove all timers of the session",
+            "changes": true
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "description": "Project keys win. A value of the wrong type makes the extension ignore the whole config.",
+      "location": {
+        "kind": "file",
+        "path": "ext/timers.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "maxSleepSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Longest sleep",
+            "description": "The most seconds one sleep call may wait.",
+            "default": 3600
+          },
+          "minHeartbeatSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Shortest heartbeat",
+            "description": "The shortest heartbeat interval in seconds.",
+            "default": 30
+          }
+        }
+      }
+    }
+  ]
+}

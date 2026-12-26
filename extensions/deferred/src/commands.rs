@@ -39,6 +39,7 @@ pub(crate) async fn run(state: Shared, args: String, ctx: CommandCtx) -> Result<
                 .await;
         }
     };
+    crate::live::write(host, &state);
     host.notify_info(text).await
 }
 

@@ -4,6 +4,8 @@ mod browser;
 mod cdp;
 mod command;
 mod config;
+#[cfg(test)]
+mod describe;
 mod input;
 mod keys;
 mod manage;

@@ -19,7 +19,7 @@ const STATUS: &str = "recap";
 
 pub const COMMAND: &str = "recap";
 pub const COMMAND_HELP: &str = "Recap work since your last message (full, digest, clear, settings)";
-const SUBCOMMANDS: [(&str, &str); 4] = [
+pub(crate) const SUBCOMMANDS: [(&str, &str); 4] = [
     ("full", "Show the latest recap in full"),
     ("digest", "Recap from the session without a model call"),
     ("clear", "Remove the recap above the editor"),

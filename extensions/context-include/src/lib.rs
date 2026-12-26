@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex};
 use pi_ext_sdk::prelude::*;
 
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod fmt;
 pub mod pathx;
 pub mod scan;

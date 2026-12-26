@@ -11,6 +11,8 @@ mod browser;
 mod cdp;
 mod cond;
 mod config;
+#[cfg(test)]
+mod describe;
 mod live;
 mod outline;
 mod output;

@@ -1,0 +1,1863 @@
+{
+  "usages": [
+    [
+      "claude-plugins",
+      {
+        "subcommands": [
+          {
+            "name": "marketplace",
+            "description": "Add, list, update, or remove marketplaces",
+            "subcommands": [
+              {
+                "name": "add",
+                "description": "Add a marketplace",
+                "args": [
+                  {
+                    "name": "source",
+                    "description": "A git URL, owner/repo, or path",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ],
+                      "default": "user"
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "list",
+                "description": "List marketplaces",
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "update",
+                "description": "Pull a marketplace and reinstall its plugins; all without a name",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": false
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "remove",
+                "description": "Uninstall its plugins and delete the clone",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "autoupdate",
+                "description": "Update it at session start",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "noautoupdate",
+                "description": "Stop updating it at session start",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "changes": true
+              }
+            ]
+          },
+          {
+            "name": "list",
+            "description": "List plugins",
+            "args": [
+              {
+                "name": "marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--installed",
+                "description": "Only installed plugins"
+              },
+              {
+                "name": "--available",
+                "description": "Only installable plugins"
+              },
+              {
+                "name": "--unavailable",
+                "description": "Only unavailable plugins"
+              },
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "info",
+            "description": "Show a plugin's status and components",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "install",
+            "description": "Install a plugin, or the one plugin of a source",
+            "args": [
+              {
+                "name": "target",
+                "description": "plugin@marketplace, or a source to add first",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ],
+                  "default": "user"
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "reinstall",
+            "description": "Install a plugin again in its scope",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "update",
+            "description": "Update a plugin; everything without a name",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "uninstall",
+            "description": "Remove a plugin and its files",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "enable",
+            "description": "Stage a plugin again",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "disable",
+            "description": "Remove the staged components, keep the plugin",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "import",
+            "description": "Install from Claude Code settings",
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "config",
+            "description": "Show or set a plugin's user config",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "values",
+                "description": "KEY=VALUE pairs; KEY= clears one",
+                "type": "text",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "style",
+            "description": "List or select an output style",
+            "args": [
+              {
+                "name": "style",
+                "description": "<plugin>:<style>, or off to clear",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ],
+                  "default": "user"
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "browse",
+            "description": "Same as list",
+            "args": [
+              {
+                "name": "marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--installed",
+                "description": "Only installed plugins"
+              },
+              {
+                "name": "--available",
+                "description": "Only installable plugins"
+              },
+              {
+                "name": "--unavailable",
+                "description": "Only unavailable plugins"
+              },
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "help",
+            "description": "Show the subcommands"
+          }
+        ],
+        "panel": true
+      }
+    ],
+    [
+      "claude:plugin",
+      {
+        "subcommands": [
+          {
+            "name": "marketplace",
+            "description": "Add, list, update, or remove marketplaces",
+            "subcommands": [
+              {
+                "name": "add",
+                "description": "Add a marketplace",
+                "args": [
+                  {
+                    "name": "source",
+                    "description": "A git URL, owner/repo, or path",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ],
+                      "default": "user"
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "list",
+                "description": "List marketplaces",
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "update",
+                "description": "Pull a marketplace and reinstall its plugins; all without a name",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": false
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "remove",
+                "description": "Uninstall its plugins and delete the clone",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "options": [
+                  {
+                    "name": "--scope",
+                    "description": "user (the agent dir) or project",
+                    "value": {
+                      "name": "scope",
+                      "type": "string",
+                      "required": true,
+                      "choices": [
+                        {
+                          "value": "user"
+                        },
+                        {
+                          "value": "project"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "autoupdate",
+                "description": "Update it at session start",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "changes": true
+              },
+              {
+                "name": "noautoupdate",
+                "description": "Stop updating it at session start",
+                "args": [
+                  {
+                    "name": "marketplace",
+                    "type": "string",
+                    "required": true
+                  }
+                ],
+                "changes": true
+              }
+            ]
+          },
+          {
+            "name": "list",
+            "description": "List plugins",
+            "args": [
+              {
+                "name": "marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--installed",
+                "description": "Only installed plugins"
+              },
+              {
+                "name": "--available",
+                "description": "Only installable plugins"
+              },
+              {
+                "name": "--unavailable",
+                "description": "Only unavailable plugins"
+              },
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "info",
+            "description": "Show a plugin's status and components",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "install",
+            "description": "Install a plugin, or the one plugin of a source",
+            "args": [
+              {
+                "name": "target",
+                "description": "plugin@marketplace, or a source to add first",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ],
+                  "default": "user"
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "reinstall",
+            "description": "Install a plugin again in its scope",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "update",
+            "description": "Update a plugin; everything without a name",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "uninstall",
+            "description": "Remove a plugin and its files",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "enable",
+            "description": "Stage a plugin again",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "disable",
+            "description": "Remove the staged components, keep the plugin",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "import",
+            "description": "Install from Claude Code settings",
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "config",
+            "description": "Show or set a plugin's user config",
+            "args": [
+              {
+                "name": "plugin@marketplace",
+                "type": "string",
+                "required": true
+              },
+              {
+                "name": "values",
+                "description": "KEY=VALUE pairs; KEY= clears one",
+                "type": "text",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "style",
+            "description": "List or select an output style",
+            "args": [
+              {
+                "name": "style",
+                "description": "<plugin>:<style>, or off to clear",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ],
+                  "default": "user"
+                }
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "browse",
+            "description": "Same as list",
+            "args": [
+              {
+                "name": "marketplace",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "options": [
+              {
+                "name": "--installed",
+                "description": "Only installed plugins"
+              },
+              {
+                "name": "--available",
+                "description": "Only installable plugins"
+              },
+              {
+                "name": "--unavailable",
+                "description": "Only unavailable plugins"
+              },
+              {
+                "name": "--scope",
+                "description": "user (the agent dir) or project",
+                "value": {
+                  "name": "scope",
+                  "type": "string",
+                  "required": true,
+                  "choices": [
+                    {
+                      "value": "user"
+                    },
+                    {
+                      "value": "project"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "help",
+            "description": "Show the subcommands"
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "claude-marketplace.json",
+      "description": "Commands write it too. Project keys apply to plugins installed in a trusted project; a change applies on update or reinstall.",
+      "location": {
+        "kind": "file",
+        "path": "ext/claude-marketplace.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "strict": {
+            "type": "boolean",
+            "title": "Strict",
+            "description": "Overrides the marketplace entry's strict; without it, the entry's value applies."
+          },
+          "argumentIndex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "zero",
+                  "one"
+                ],
+                "x-enumDescriptions": [
+                  "$0 counts from 0 when a command uses $0, $ARGUMENTS[N], or arguments",
+                  "$N counts from 0",
+                  "$N counts from 1"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "0",
+                  "1"
+                ],
+                "title": "Alias",
+                "description": "0 is zero and 1 is one"
+              }
+            ],
+            "title": "Argument indexing",
+            "description": "How $N in a command counts arguments.",
+            "default": "auto"
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "description": "Extra env for the plugin; each name takes the most specific layer's value.",
+            "examples": [
+              {
+                "TEAM": "core"
+              }
+            ]
+          },
+          "agentModels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "match": {
+                  "type": "object",
+                  "properties": {
+                    "plugin": {
+                      "type": "string",
+                      "examples": [
+                        "fmt"
+                      ],
+                      "description": "Plugin name"
+                    },
+                    "agent": {
+                      "type": "string",
+                      "examples": [
+                        "fmt-review*"
+                      ],
+                      "description": "Claude or staged agent name"
+                    },
+                    "model": {
+                      "type": "string",
+                      "examples": [
+                        "opus*"
+                      ],
+                      "description": "Claude model; inherit when unset"
+                    },
+                    "effort": {
+                      "type": "string",
+                      "examples": [
+                        "high"
+                      ],
+                      "description": "Claude effort"
+                    }
+                  },
+                  "title": "Match",
+                  "description": "Globs with * and ?, case-insensitive; an absent key matches all."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "Provider of model; a rule with provider needs model.",
+                  "examples": [
+                    "anthropic"
+                  ]
+                },
+                "model": {
+                  "type": "string",
+                  "description": "provider/model, a model id with provider, or inherit.",
+                  "x-suggest": "model",
+                  "examples": [
+                    "claude-opus-5-5"
+                  ]
+                },
+                "thinking": {
+                  "type": "string",
+                  "description": "A pi thinking level or inherit.",
+                  "x-suggest": "thinking",
+                  "examples": [
+                    "high"
+                  ]
+                }
+              }
+            },
+            "title": "Agent models",
+            "description": "Rules that map agent model and effort; the first match wins."
+          },
+          "marketplaces": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "title": "Source",
+                  "description": "A git URL, owner/repo, or an absolute path, as marketplace add got it.",
+                  "examples": [
+                    "owner/repo"
+                  ]
+                },
+                "autoUpdate": {
+                  "type": "boolean",
+                  "title": "Auto-update",
+                  "description": "Update at session start.",
+                  "default": false
+                },
+                "strict": {
+                  "type": "boolean",
+                  "title": "Strict",
+                  "description": "Overrides the marketplace entry's strict; without it, the entry's value applies."
+                },
+                "argumentIndex": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "zero",
+                        "one"
+                      ],
+                      "x-enumDescriptions": [
+                        "$0 counts from 0 when a command uses $0, $ARGUMENTS[N], or arguments",
+                        "$N counts from 0",
+                        "$N counts from 1"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1"
+                      ],
+                      "title": "Alias",
+                      "description": "0 is zero and 1 is one"
+                    }
+                  ],
+                  "title": "Argument indexing",
+                  "description": "How $N in a command counts arguments.",
+                  "default": "auto"
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Environment",
+                  "description": "Extra env for the plugin; each name takes the most specific layer's value.",
+                  "examples": [
+                    {
+                      "TEAM": "core"
+                    }
+                  ]
+                },
+                "agentModels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "object",
+                        "properties": {
+                          "plugin": {
+                            "type": "string",
+                            "examples": [
+                              "fmt"
+                            ],
+                            "description": "Plugin name"
+                          },
+                          "agent": {
+                            "type": "string",
+                            "examples": [
+                              "fmt-review*"
+                            ],
+                            "description": "Claude or staged agent name"
+                          },
+                          "model": {
+                            "type": "string",
+                            "examples": [
+                              "opus*"
+                            ],
+                            "description": "Claude model; inherit when unset"
+                          },
+                          "effort": {
+                            "type": "string",
+                            "examples": [
+                              "high"
+                            ],
+                            "description": "Claude effort"
+                          }
+                        },
+                        "title": "Match",
+                        "description": "Globs with * and ?, case-insensitive; an absent key matches all."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Provider of model; a rule with provider needs model.",
+                        "examples": [
+                          "anthropic"
+                        ]
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "provider/model, a model id with provider, or inherit.",
+                        "x-suggest": "model",
+                        "examples": [
+                          "claude-opus-5-5"
+                        ]
+                      },
+                      "thinking": {
+                        "type": "string",
+                        "description": "A pi thinking level or inherit.",
+                        "x-suggest": "thinking",
+                        "examples": [
+                          "high"
+                        ]
+                      }
+                    }
+                  },
+                  "title": "Agent models",
+                  "description": "Rules that map agent model and effort; the first match wins."
+                }
+              },
+              "required": [
+                "source"
+              ]
+            },
+            "title": "Marketplaces",
+            "description": "Marketplace name to its source; update adds the missing ones.",
+            "examples": [
+              {
+                "acme": {
+                  "source": "owner/repo",
+                  "autoUpdate": true,
+                  "strict": false,
+                  "argumentIndex": "one",
+                  "env": {
+                    "TEAM": "acme"
+                  },
+                  "agentModels": [
+                    {
+                      "model": "inherit"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "plugins": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enabled",
+                  "description": "Installed and staged.",
+                  "default": true
+                },
+                "strict": {
+                  "type": "boolean",
+                  "title": "Strict",
+                  "description": "Overrides the marketplace entry's strict; without it, the entry's value applies."
+                },
+                "argumentIndex": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "zero",
+                        "one"
+                      ],
+                      "x-enumDescriptions": [
+                        "$0 counts from 0 when a command uses $0, $ARGUMENTS[N], or arguments",
+                        "$N counts from 0",
+                        "$N counts from 1"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1"
+                      ],
+                      "title": "Alias",
+                      "description": "0 is zero and 1 is one"
+                    }
+                  ],
+                  "title": "Argument indexing",
+                  "description": "How $N in a command counts arguments.",
+                  "default": "auto"
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Environment",
+                  "description": "Extra env for the plugin; each name takes the most specific layer's value.",
+                  "examples": [
+                    {
+                      "TEAM": "core"
+                    }
+                  ]
+                },
+                "agentModels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "match": {
+                        "type": "object",
+                        "properties": {
+                          "plugin": {
+                            "type": "string",
+                            "examples": [
+                              "fmt"
+                            ],
+                            "description": "Plugin name"
+                          },
+                          "agent": {
+                            "type": "string",
+                            "examples": [
+                              "fmt-review*"
+                            ],
+                            "description": "Claude or staged agent name"
+                          },
+                          "model": {
+                            "type": "string",
+                            "examples": [
+                              "opus*"
+                            ],
+                            "description": "Claude model; inherit when unset"
+                          },
+                          "effort": {
+                            "type": "string",
+                            "examples": [
+                              "high"
+                            ],
+                            "description": "Claude effort"
+                          }
+                        },
+                        "title": "Match",
+                        "description": "Globs with * and ?, case-insensitive; an absent key matches all."
+                      },
+                      "provider": {
+                        "type": "string",
+                        "description": "Provider of model; a rule with provider needs model.",
+                        "examples": [
+                          "anthropic"
+                        ]
+                      },
+                      "model": {
+                        "type": "string",
+                        "description": "provider/model, a model id with provider, or inherit.",
+                        "x-suggest": "model",
+                        "examples": [
+                          "claude-opus-5-5"
+                        ]
+                      },
+                      "thinking": {
+                        "type": "string",
+                        "description": "A pi thinking level or inherit.",
+                        "x-suggest": "thinking",
+                        "examples": [
+                          "high"
+                        ]
+                      }
+                    }
+                  },
+                  "title": "Agent models",
+                  "description": "Rules that map agent model and effort; the first match wins."
+                },
+                "paths": {
+                  "type": "object",
+                  "properties": {
+                    "commands": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./commands"
+                      ]
+                    },
+                    "agents": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./agents"
+                      ]
+                    },
+                    "skills": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./skills"
+                      ]
+                    },
+                    "hooks": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./hooks"
+                      ]
+                    },
+                    "mcpServers": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./mcpServers"
+                      ]
+                    },
+                    "lspServers": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./lspServers"
+                      ]
+                    },
+                    "outputStyles": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./outputStyles"
+                      ]
+                    },
+                    "bin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./bin"
+                      ]
+                    }
+                  },
+                  "title": "Component paths",
+                  "description": "Replaces what the manifest declares for each kind.",
+                  "additionalProperties": false
+                },
+                "extraPaths": {
+                  "type": "object",
+                  "properties": {
+                    "commands": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./commands"
+                      ]
+                    },
+                    "agents": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./agents"
+                      ]
+                    },
+                    "skills": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./skills"
+                      ]
+                    },
+                    "hooks": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./hooks"
+                      ]
+                    },
+                    "mcpServers": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./mcpServers"
+                      ]
+                    },
+                    "lspServers": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./lspServers"
+                      ]
+                    },
+                    "outputStyles": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./outputStyles"
+                      ]
+                    },
+                    "bin": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      ],
+                      "description": "Relative paths inside the plugin root",
+                      "examples": [
+                        "./bin"
+                      ]
+                    }
+                  },
+                  "title": "Extra paths",
+                  "description": "Adds paths after the manifest rules.",
+                  "additionalProperties": false
+                }
+              }
+            },
+            "title": "Plugins",
+            "description": "plugin@marketplace to its entry; update installs the enabled missing ones.",
+            "examples": [
+              {
+                "fmt@acme": {
+                  "enabled": true,
+                  "strict": true,
+                  "argumentIndex": "zero",
+                  "env": {
+                    "TEAM": "fmt"
+                  },
+                  "agentModels": [
+                    {
+                      "match": {
+                        "agent": "fast"
+                      },
+                      "provider": "ollama",
+                      "model": "qwen3"
+                    }
+                  ],
+                  "paths": {
+                    "commands": [
+                      "./commands",
+                      "./more-commands"
+                    ]
+                  },
+                  "extraPaths": {
+                    "skills": "./extra-skills"
+                  }
+                }
+              }
+            ]
+          },
+          "outputStyle": {
+            "type": "string",
+            "title": "Output style",
+            "description": "The selected <plugin>:<style>; a style forced by its plugin wins.",
+            "examples": [
+              "fmt:terse"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

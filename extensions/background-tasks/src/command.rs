@@ -109,7 +109,7 @@ fn task_completions(
 }
 
 /// The rest of `/tasks widget ...`, or `None` for a task id.
-fn widget_argument(args: &str) -> Option<&str> {
+pub(crate) fn widget_argument(args: &str) -> Option<&str> {
     let (word, rest) = split_word(args.trim());
     (word == "widget").then_some(rest)
 }
