@@ -80,6 +80,7 @@ pub fn snapshot() -> StatusSnapshot {
         thinking: "high".into(),
         fast_mode: None,
         routed: None,
+        auth_provider: None,
         subscription: false,
         run_state: RunState::Working,
         version: "0.8.0".into(),

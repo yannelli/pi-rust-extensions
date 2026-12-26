@@ -1,6 +1,6 @@
 # statusline
 
-Created 2026-10-30. Last updated 2026-12-24.
+Created 2026-10-30. Last updated 2026-12-25.
 
 A footer status line for pi-rust. It replaces the built-in `statusLine` setting and renders with `ui.setFooter` from the ctx snapshot, the footer data (`sessionStats`, `runState`, `gitBranch`), and events. It renders again when the footer width changes.
 
@@ -78,6 +78,8 @@ For example, this draws two model badges with different colors:
 
 `usage` and `usageReset` show the subscription limits of the current model's provider (`anthropic`, `openai-codex`, `cursor`, `xai`, `google-antigravity`) from pi's `usage.get`, as `/usage` shows them. Add them in `/statusline` under "Modules / order", or in `segments`.
 
+When pi reports the login of its latest request for the model (footer data `sessionStats.authProvider`), the segments show that login. So under the `subscription-router` extension they show the account that served the request, such as `anthropic-2`, and under a `router/<profile>` model the account of the routed model.
+
 | Segment | Example |
 | --- | --- |
 | `usage` | `5h 42% · wk 18%` |
@@ -86,7 +88,7 @@ For example, this draws two model badges with different colors:
 - Labels: a 5-hour window is `5h` and a week is `wk`. `Weekly Opus` is `wk Opus`, `Gemini Models: Weekly` is `Gemini wk`; Cursor's `Total`, `Auto`, and `API` stay as they are.
 - Color: the context roles, by the highest window: above 90% high, above 70% warn, else ok.
 - Hidden for other providers, for a provider without a login or with a fetch error, and under pi versions without `usage.get` (pi-rust 0.8.2 and older).
-- The extension checks for visible usage modules every two seconds and redraws when the reply arrives. It fetches every 90 seconds and after each run, with at least five seconds between requests. pi keeps each result for 60 seconds (5 minutes for `google-antigravity`).
+- The extension checks for visible usage modules every two seconds and redraws when the reply arrives. It asks pi for the usage once a minute at most after runs and after a window resets, and every 15 minutes otherwise. It does not ask before a `retry-after` time (at most an hour), and a run does not make it ask for a login without usage data. It never bypasses pi's cache, which keeps each result for 60 seconds (5 minutes for `google-antigravity`), so other extensions' reads count too.
 
 `contextBar` shows the context use as 10 braille cells that fill from left to right in steps of 5%, for example `⣿⣿⣿⣿⣿⣿⡇⠀⠀⠀ 65%`. Each cell is blank (U+2800), half (`⡇`), or full (`⣿`).
 
