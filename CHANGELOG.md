@@ -2,6 +2,23 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.43] - 2026-12-26
+
+### Added
+
+- **subagents:** background agents tab ([b14908a](https://github.com/yannelli/pi-rust-extensions/commit/b14908ae9c4fe9885737c6c6596b84d256f7c0b2))
+- **daemon:** agents view on the pi command ([9e0bd53](https://github.com/yannelli/pi-rust-extensions/commit/9e0bd530fe2ad0111571e8f11fad989a305b5e64))
+- **marketplace:** shell commands in the catalog ([4b0393c](https://github.com/yannelli/pi-rust-extensions/commit/4b0393c464b292c43dc2273a26dde42f484927b7))
+- **sdk:** shortcut conditions ([328e2a4](https://github.com/yannelli/pi-rust-extensions/commit/328e2a4f72dc871737702945fe9348213760680c))
+- **daemon:** add daemon extension ([8cb38a8](https://github.com/yannelli/pi-rust-extensions/commit/8cb38a889881210c9a74f85908c6276179199d21))
+
+### Fixed
+
+- **subagents:** identify unavailable agent models ([e363f8a](https://github.com/yannelli/pi-rust-extensions/commit/e363f8a561feb19f83f4e3bfbcc7caea03a01a43))
+- **subagents:** show individual run directories ([afd039b](https://github.com/yannelli/pi-rust-extensions/commit/afd039b20138d5c547312af268ffda6e4b72be2e))
+- **subagents:** preserve resume messages ([044dcab](https://github.com/yannelli/pi-rust-extensions/commit/044dcab744660cf62919ff8b71bd3f99188087dd))
+- **daemon:** report runs that start before the events ([a88ac05](https://github.com/yannelli/pi-rust-extensions/commit/a88ac0539d89a0b2dfc4b130d3aa0dc66791c79b))
+
 ## [0.5.42] - 2026-12-26
 
 ### Fixed
