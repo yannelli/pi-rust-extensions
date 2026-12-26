@@ -72,8 +72,8 @@ pub fn roster_line(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Fleet {
     pub selected: usize,
-    /// The first row the last render showed, 0 for the main session, for mouse clicks.
-    first: std::cell::Cell<usize>,
+    /// Selectable rows in the last frame, excluding the title and position counter.
+    visible: std::ops::Range<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,8 +119,10 @@ impl Fleet {
                     else {
                         return Action::None;
                     };
-                    // Row 0 is the title; rows 1.. are main and the runs from the first shown.
-                    match index.checked_sub(1).map(|i| i + self.first.get()) {
+                    match index
+                        .checked_sub(1)
+                        .and_then(|i| self.visible.clone().nth(i))
+                    {
                         Some(i) if i < count && i == self.selected => match id(i) {
                             Some(id) => Action::Observe(id),
                             None => Action::Close,
@@ -168,7 +170,7 @@ impl Fleet {
 
     /// The title, then the main session and the runs, at most `rows` lines in all.
     pub fn render(
-        &self,
+        &mut self,
         runs: &[Run],
         theme: &Theme,
         frame: usize,
@@ -176,6 +178,7 @@ impl Fleet {
         rows: usize,
     ) -> Vec<String> {
         let members = members(runs);
+        self.selected = self.selected.min(members.len());
         let title = paint(
             theme,
             "muted",
@@ -230,18 +233,21 @@ impl Fleet {
         let total = lines.len() - 1;
         let room = rows.saturating_sub(1).max(2);
         if total <= room {
-            self.first.set(0);
+            self.visible = 0..total;
             return lines;
         }
         // The rows around the selection, and a position line.
-        let range = window(self.selected.min(total - 1), total, room - 1);
-        self.first.set(range.start);
+        self.visible = window(self.selected, total, room - 1);
         let mut out = vec![lines[0].clone()];
-        out.extend(lines[1 + range.start..1 + range.end].iter().cloned());
+        out.extend(
+            lines[1 + self.visible.start..1 + self.visible.end]
+                .iter()
+                .cloned(),
+        );
         out.push(paint(
             theme,
             "muted",
-            &format!("  ({}/{total})", self.selected.min(total - 1) + 1),
+            &format!("  ({}/{total})", self.selected + 1),
         ));
         out
     }
@@ -403,6 +409,7 @@ mod tests {
             fleet.key(&Key::parse("\r"), "\r", &runs, None),
             Action::Observe("1".into())
         );
+        fleet.render(&runs, &Theme::default(), 0, 60, 8);
         // A click on the third row (top 10: title 10, main 11, run 1 at 12, run 2 at 13).
         assert_eq!(
             fleet.key(&Key::parse(""), "\x1b[<0;5;13M", &runs, Some(10)),
@@ -447,5 +454,16 @@ mod tests {
             Action::None
         );
         assert_eq!(fleet.selected, 18, "{plain:?}");
+        assert_eq!(
+            fleet.key(&Key::parse(""), "\x1b[<0;5;17M", &runs, Some(10)),
+            Action::None
+        );
+        assert_eq!(fleet.selected, 18, "the counter is not a run");
+        fleet.render(&runs[..2], &Theme::default(), 0, 60, 8);
+        assert_eq!(fleet.selected, 2, "the roster shrank");
+        assert_eq!(
+            fleet.key(&Key::Enter, "\r", &runs[..2], None),
+            Action::Observe("1".into())
+        );
     }
 }
