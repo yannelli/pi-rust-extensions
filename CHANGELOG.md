@@ -2,6 +2,14 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.41] - 2026-12-25
+
+### Added
+
+- describe the settings and commands of every extension ([a44b014](https://github.com/yannelli/pi-rust-extensions/commit/a44b01489f36d59140b150207a0a96d8ce58cc2a))
+- **deferred:** describe settings and write session state ([75be9bf](https://github.com/yannelli/pi-rust-extensions/commit/75be9bffd4413e003b79750014f4fcda03f4b61d))
+- **sdk:** describe settings and commands with --describe ([08d0864](https://github.com/yannelli/pi-rust-extensions/commit/08d0864823731d05fdf81dbaf68009021448152b))
+
 ## [0.5.40] - 2026-12-25
 
 ### Added
