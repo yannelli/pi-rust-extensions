@@ -199,6 +199,7 @@ impl Extension {
         let spec = ShortcutSpec {
             shortcut: key.to_owned(),
             description: Some(description.to_owned()).filter(|d| !d.is_empty()),
+            when: None,
         };
         self.registry.shortcuts.push((spec, handler::shortcut(run)));
         self
