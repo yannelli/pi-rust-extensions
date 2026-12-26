@@ -107,10 +107,124 @@ pub fn write_status(dir: &Path, runs: &[Run]) {
     }
 }
 
+pub const STATE_FILE: &str = "state.json";
+pub const CONTROL_DIR: &str = "control";
+pub const STATE_VERSION: u64 = 1;
+
+/// The public state of a run for other programs, such as the Paseo plugin: the run fields of
+/// the bus events, its run directory, the writing process, and wall-clock times.
+pub fn state_json(run: &Run, run_dir: &Path) -> Value {
+    let mut state = crate::bus::run_json(run);
+    if let Some(map) = state.as_object_mut() {
+        map.remove("durationMs");
+        map.insert("v".into(), json!(STATE_VERSION));
+        map.insert("runDir".into(), json!(run_dir));
+        map.insert("asyncDir".into(), json!(run.call_dir()));
+        map.insert("createdMs".into(), json!(run.created_ms));
+        let finished = run.finished.map(crate::call::ms_at);
+        map.insert("finishedMs".into(), json!(finished));
+        map.insert("pid".into(), json!(std::process::id()));
+        map.insert("output".into(), json!(run.progress.output()));
+        map.insert("task".into(), json!(run.task));
+    }
+    state
+}
+
+/// Writes `<run dir>/state.json` for each run whose state changed since the last call.
+#[derive(Default)]
+pub struct StateFiles {
+    written: std::collections::HashMap<String, String>,
+}
+
+impl StateFiles {
+    pub fn write(&mut self, root: &Path, runs: &[Run]) {
+        for run in runs {
+            let dir = root.join(&run.id);
+            if !dir.is_dir() {
+                continue;
+            }
+            let text = state_json(run, &dir).to_string();
+            if self.written.get(&run.id) == Some(&text) {
+                continue;
+            }
+            match crate::registry::write_atomic(&dir.join(STATE_FILE), &text) {
+                Ok(()) => drop(self.written.insert(run.id.clone(), text)),
+                Err(err) => pi_ext_sdk::debug!("cannot write the state of {}: {err}", run.id),
+            }
+        }
+        let ids: HashSet<&str> = runs.iter().map(|r| r.id.as_str()).collect();
+        self.written.retain(|id, _| ids.contains(id.as_str()));
+    }
+}
+
+/// Keeps the `state.json` of this process's runs current and applies the control files of every
+/// active run, until shutdown. Detached runs get theirs from the runner.
+pub async fn serve(app: crate::app::App, host: Host) -> Result<()> {
+    tokio::spawn(async move {
+        let mut files = StateFiles::default();
+        loop {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let root = runs_root(&host.agent_dir());
+            let runs = app.runs.all();
+            let own: Vec<Run> = runs.iter().filter(|r| !r.detached).cloned().collect();
+            files.write(&root, &own);
+            for run in runs.iter().filter(|r| r.status.is_active()) {
+                if take_control(&root, &run.id, "stop") {
+                    app.runs.cancel(&run.id);
+                }
+                if take_control(&root, &run.id, "background") {
+                    crate::actions::background(&app, &host, std::slice::from_ref(&run.id));
+                }
+            }
+        }
+    });
+    Ok(())
+}
+
+/// The control files other programs drop into `<run dir>/control/`: `stop` and `background`.
+/// Each is taken (removed) when it is read.
+pub fn take_control(root: &Path, id: &str, name: &str) -> bool {
+    let file = root.join(id).join(CONTROL_DIR).join(name);
+    file.exists() && std::fs::remove_file(&file).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::runs::Runs;
+
+    #[test]
+    fn state_files_change_only_with_the_run_and_controls_are_taken_once() {
+        let root = std::env::temp_dir().join(format!("subagents-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut run = Run::new("sa1", "build", "Fix it", true);
+        run.handle = "build-1".into();
+        std::fs::create_dir_all(root.join("sa1")).unwrap();
+        let mut files = StateFiles::default();
+        files.write(&root, std::slice::from_ref(&run));
+        let file = root.join("sa1").join(STATE_FILE);
+        let state: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(
+            (
+                state["v"].as_u64(),
+                state["handle"].as_str(),
+                state["status"].as_str()
+            ),
+            (Some(1), Some("build-1"), Some("running"))
+        );
+        assert_eq!(state["runDir"], json!(root.join("sa1")));
+        std::fs::remove_file(&file).unwrap();
+        files.write(&root, std::slice::from_ref(&run));
+        assert!(!file.exists(), "unchanged state is not written again");
+        run.progress.turns = 2;
+        files.write(&root, std::slice::from_ref(&run));
+        assert!(file.exists());
+        std::fs::create_dir_all(root.join("sa1/control")).unwrap();
+        std::fs::write(root.join("sa1/control/stop"), "").unwrap();
+        assert!(take_control(&root, "sa1", "stop"));
+        assert!(!take_control(&root, "sa1", "stop"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     fn runs_with(statuses: &[Status]) -> Vec<Run> {
         let runs = Runs::default();

@@ -252,7 +252,7 @@ async fn parallel_tasks_without_every_session_file_have_no_batch() {
 }
 
 #[tokio::test]
-async fn background_parallel_tasks_have_no_batch() {
+async fn background_parallel_tasks_report_started_children_and_results() {
     let d = dirs(&scripted_events("ok"), 0);
     let mut host = TestHost::start(pi_ext_subagents::extension());
     host.initialize(&d.agent, &d.cwd).await;
@@ -262,20 +262,37 @@ async fn background_parallel_tasks_have_no_batch() {
     let response = host.until_response(1).await;
     let details = &response["result"]["details"];
     assert_eq!(details["mode"], "parallel");
+    // The edxeth/pi-subagents shape that Paseo reads for a call with `tasks`.
+    assert_eq!(details["status"], "started", "{details}");
+    let children = details["children"].as_array().unwrap();
+    let ids: Vec<&str> = children.iter().map(|c| c["id"].as_str().unwrap()).collect();
     assert!(
-        details.get("status").is_none() && details.get("children").is_none(),
+        children.iter().all(|c| c["status"] == "started"),
         "{details}"
     );
-    let message = host.until_method("session.sendMessage").await;
-    let details = &message["details"];
+    let mut results = Vec::new();
+    let notice = loop {
+        let message = host.until_method("session.sendMessage").await;
+        if message["customType"] == "subagent_result" {
+            assert_eq!(message["display"], false);
+            results.push(message["details"]["id"].as_str().unwrap().to_owned());
+            continue;
+        }
+        break message;
+    };
+    results.sort();
+    let mut expected: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+    expected.sort();
+    assert_eq!(
+        results, expected,
+        "one subagent_result per child before the notice"
+    );
+    assert_eq!(notice["customType"], "subagent-notify");
+    let details = &notice["details"];
     for run in details["runs"].as_array().unwrap() {
         let session = std::path::Path::new(run["sessionFile"].as_str().unwrap());
         assert!(session.is_file(), "{}", session.display());
     }
-    assert!(
-        details.get("status").is_none() && details.get("children").is_none(),
-        "{details}"
-    );
     host.finish().await;
 }
 

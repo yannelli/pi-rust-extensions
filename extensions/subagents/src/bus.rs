@@ -71,6 +71,8 @@ pub fn run_json(run: &Run) -> Value {
         "verify": run.progress.verify,
         "limit": run.progress.limit,
         "notes": run.notes,
+        "todo": run.todo(),
+        "todoId": run.todo_id,
     })
 }
 

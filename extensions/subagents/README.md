@@ -1,6 +1,6 @@
 # pi-ext-subagents
 
-Created 2026-10-30. Last updated 2026-12-25.
+Created 2026-10-30. Last updated 2026-12-26.
 
 Runs tasks in child pi processes. Four built-in agents: `explore` (read-only search), `build` (full tools), `advisor` (read-only review with a recommendation), and `general-purpose` (full tools; unknown agent types fall back to it). You can change them, add your own, and install agents from pi packages. Runs go in the foreground, the background, in parallel, on schedules, and in scripted workflows. A status bar, a fleet roster, and a live observer show them in the TUI. Run it with `pi-rust-ext subagents`. Simplified from `pi-subagents`.
 
@@ -11,7 +11,8 @@ Runs tasks in child pi processes. Four built-in agents: `explore` (read-only sea
 - [Turn limits](#turn-limits), [Verification and structured output](#verification-and-structured-output)
 - [Nested delegation](#nested-delegation), [Model resolution and scope](#agent-types-models-and-the-model-scope)
 - [Workflows](#workflows), [Schedules](#schedules), [`@` mentions](#-mentions)
-- [TUI](#tui): status bar, fleet, observer, completion boxes, `/agents`
+- [TUI](#tui): status bar, fleet, observer, completion boxes, `/agents`, [Settings](#settings)
+- [Todo and Todo Tree](#todo-and-todo-tree), [RPC, ACP, and Paseo](#rpc-acp-and-paseo)
 - [Event bus and RPC](#event-bus-and-rpc), [Print mode](#print-mode), [Config](#config)
 
 ## Tool `subagent`
@@ -232,7 +233,7 @@ The tool `subagent_workflow` runs workflow scripts: deterministic JavaScript tha
 
 Saved workflows are `<agentDir>/ext/subagents/workflows/*.js` and, in a trusted project, `<cwd>/.pi/ext/subagents/workflows/*.js`, plus package workflows; a project workflow hides a global one of the same name, which hides a package one. The first `//` comment lines are the description. A workflow's runs carry its id (`workflow` in the run fields), and stopping it stops them.
 
-- `workflows`: `true` or `false` turns the tool on or off. Unset, it is on unless another extension has a `workflow` tool (the `workflows` extension), so the two do not compete.
+- `workflows`: `true` or `false` turns the tool on or off; **Workflows** in the [Settings tab](#settings) (`auto`, `on`, `off`) does the same without a reload. Unset (`auto`), it is on unless another extension has a `workflow` tool (the `workflows` extension), so the two do not compete.
 - `workflowDocs`: where the script reference goes. `inline` (default) puts it in the tool description. `skill` writes the skill `subagent-workflows` to `<agentDir>/ext/subagents/skills` and points to it. `deferred` adds it as a deferred context entry that `tool_search` finds.
 - `--subagent-workflow <name|file>`: in the TUI, starts the workflow in the background at startup. In print mode (`pi -p --subagent-workflow review "the PR"`), the workflow runs when the prompt arrives, with the prompt as its `input`, and the agent reports its result.
 
@@ -314,15 +315,18 @@ A click selects a row. Outside fullscreen mode the fleet turns on SGR mouse repo
 
 | Command | Does |
 | --- | --- |
-| `/agents` | The agents and runs panel (below) |
+| `/agents` | The agents, runs, and settings panel (below) |
 | `/agents <name>` | The form of an agent |
 | `/agents runs`, `/agents list` | The runs tab; the agents as a notification |
-| `/agents fleet`, `/agents observe <id>`, `/agents bg [id]` | The fleet, the observer, the handoff |
-| `/agents settings` | Every config key in a menu, saved to the global or the project file |
+| `/agents settings` | The Settings tab |
+| `/agents fleet`, `/agents observe <run>`, `/agents bg [run]` | The fleet, the observer, the handoff |
+| `/agents show <run>`, `/agents output <run> [offset]` | A run's state and answer as text |
+| `/agents steer <run> <message>`, `/agents stop <run>`, `/agents resume <run> <task>` | Act on a run |
+| `/agents set <key> <value> [--project]`, `/agents reset <key> [--project]` | Change or reset one setting |
 | `/agents enable <name>`, `/agents disable <name>`, `/agents eject <name>` | See [Agent files](#enabling-and-disabling-agents) |
-| `/agents schedules`, `/agents workflows` | The schedules; the saved and running workflows |
+| `/agents schedules`, `/agents workflows`, `/agents help` | The schedules; the saved and running workflows; the commands |
 
-The panel has two tabs, Agents and Runs (`tab` switches). The Agents tab shows the list on the left and the form of the selected agent on the right (stacked on terminals narrower than 100 columns). Each list row has the name, a source badge (`built-in`, `global`, `project`, `package <name>`, or `plugin <name>` for an agent that `claude-marketplace` staged), `✎ <scope>` when a file in that scope overrides a built-in or a lower file, the model, and the exposure. The form shows name, description, model, thinking, tools, denied tools (`disallowedTools`), max turns, prompt mode, exposure, and prompt; the other keys are set in the file (`f`). Below it are the file path, the layers, the line that the `subagents` system prompt section shows for the agent, and its recent runs.
+The panel has three tabs, Agents, Runs, and Settings (`tab` and `shift+tab` switch). The Agents tab shows the list on the left and the form of the selected agent on the right (stacked on terminals narrower than 100 columns). Each list row has the name, a source badge (`built-in`, `global`, `project`, `package <name>`, or `plugin <name>` for an agent that `claude-marketplace` staged), `✎ <scope>` when a file in that scope overrides a built-in or a lower file, the model, and the exposure. The form shows name, description, model, thinking, tools, denied tools (`disallowedTools`), max turns, prompt mode, exposure, and prompt; the other keys are set in the file (`f`). Below it are the file path, the layers, the line that the `subagents` system prompt section shows for the agent, and its recent runs.
 
 | Where | Keys |
 | --- | --- |
@@ -334,7 +338,65 @@ The panel has two tabs, Agents and Runs (`tab` switches). The Agents tab shows t
 
 Text fields are typed in the form row. The prompt and the raw file open in pi's editor, whose external editor key opens `$EDITOR`. Edits stay in the form until `s` saves them. Leaving the form with changes asks to save, discard, or keep editing. A save writes only the changed keys to the agent's top file through a temp file and a rename; a built-in or package agent without a user file asks for the scope (global or project) at the first save. Errors (an empty description, a `provider/` model without an id, a bad max turns) block the save. Warnings (unknown tools, no tools, an empty prompt, a short model name) show in the status line. The panel refuses to rename, move, or delete plugin and package agents; copy or eject them instead, or remove plugins with `/claude-plugins`.
 
-`/agents list`, and `/agents` without UI, show each agent with its source, description, tools, and model as a notification. `/agents runs` without UI shows the runs.
+`/agents list` shows each agent with its source, description, tools, and model as a notification. Without pi's terminal UI (RPC, ACP, Paseo), every `/agents` command answers as text; see [RPC, ACP, and Paseo](#rpc-acp-and-paseo).
+
+### Settings
+
+The Settings tab lists every config key in groups: Features, Display, Limits, Agents and models, Packages, and Advanced. Each row shows its value and where the value comes from (`default`, `global`, or `project`); the selected row's key, its values, its default, and a line of help show below the list.
+
+| Key | Does |
+| --- | --- |
+| `↑`/`↓`, `j`/`k`, `pgup`/`pgdn`, `home`/`end` | Select a setting |
+| `enter`, `space` | Toggle on/off, step a choice, or type a number or list in the row |
+| `←`/`→`, `h`/`l` | Step a choice or a number back or forth |
+| `e` | Type a value |
+| `x`, `delete` | Reset to the default (removes the key from the file in the current scope) |
+| `g` | Switch the file changes go to: global or project (trusted projects only) |
+| `/` | Filter by key, label, group, or help text; `esc` clears |
+| `tab`, `q` | Next tab; close |
+
+Each change is written at once, through a temp file and a rename, and applies to the running session. Turning off **Workflows** removes `subagent_workflow` from the active tools; **Schedules** and **Worktrees** remove their options from the `subagent` schema; **Agent messages** removes `agent_message`; **Tool schema** and **Block main agent** register `subagent` again. No `/reload` is needed. Numbers are checked against their range, and a bad value keeps the row open with the reason. Without the TUI, `/agents settings` lists every key with its value and source, and `/agents set <key> <value>` changes one (`on`/`off` for toggles, a choice, a number, or a comma-separated list).
+
+## Todo and Todo Tree
+
+The extension works with the `todo` and `todo-tree` extensions:
+
+- Every run gets `PI_TODO_SCOPE=<run id>`, so the child's `todo` list is a scope of the parent's `/todos` and widget. The child's `todo` and `todo_tree` results reach the parent on `todo:scope`.
+- `todoId` assigns a Todo Tree task (see [Todo Tree assignments](#todo-tree-assignments)). A resumed run keeps its task unless the call names another.
+- A run's todo progress (done and total leaves, and the task in progress) shows in the status bar (`☑ 1/3`, and `#7` for the assigned task), the fleet, the observer header, the completion boxes, the bus events (`todo`, `todoId`), and `state.json`.
+- A child does not inherit the scope of the process that starts it: the extension removes `PI_TODO_SCOPE`, the `PI_TODO_TREE_*` assignment, and its own `PI_SUBAGENT_*` limits from the env of every child, and sets the child's own values. So an unassigned grandchild of an assigned run cannot write to its grandparent's board.
+
+## RPC, ACP, and Paseo
+
+In RPC mode (`pi --mode rpc`, Paseo's Pi provider) and ACP mode (`pi --mode acp`, Zed and other editors), pi has dialogs and notices but no terminal UI:
+
+- `/agents` and its subcommands answer with a notice instead of a panel. `/agents settings`, `set`, and `reset` change the settings; `show`, `output`, `steer`, `stop`, `bg`, and `resume` act on runs. ACP clients do not list extension commands, but typed ones run.
+- The status widget sends plain lines without spinner frames or clocks, and only when the work changes, so clients do not redraw every second. The fleet roster, which needs keys, is off.
+- `@handle` alone answers with the run's state.
+- Every result, notice, and event is the same as in the TUI.
+
+Paseo's Pi provider shows the children of `subagent` calls from the results and messages of this extension:
+
+- A call with `agent` and `task` is a child; its `runId`, `results[].sessionFile`, and for a background call `asyncId`, `asyncDir`, and `<asyncDir>/status.json` keep it current.
+- A call with `tasks` returns the children as `status: "batch"` (foreground) or `status: "started"` (background) with `children: [{ id, name, agent, task, status, sessionFile }]`. Each background child then gets a hidden `subagent_result` message (`display: false`, no turn) with `{ id, status, sessionFile }` when it ends.
+- The `subagent-notify` text names each run's call directory (`Retention-managed async directory: <asyncDir>`), so a resumed run and a run moved to the background settle the right child. A batch of notices goes out as one message per outcome (completed, failed, stopped), since Paseo gives every run of one message the status of its header.
+- A foreground call whose runs all moved to the background returns like a background call: `results: []`, `asyncId`, and `asyncDir`.
+
+The [Pi Rust for Paseo](https://github.com/yannelli/pi-rust-paseo) plugin reads each run's `state.json` to show the runs of an agent in its composer pill, and steers, stops, and moves them through the mailbox and the control files below.
+
+### State and control files
+
+Each run directory has `state.json` (version 1), rewritten when the run changes: the run fields of the bus events plus `v`, `runDir`, `asyncDir`, `createdMs`, `finishedMs`, `pid` (the process that writes the file; a gone `pid` with an active status means the writer stopped), `output`, `todo`, and `todoId`. `owner` is the session id (or run id, for a nested run) of the agent that started the run. The extension writes it for runs of its own process, and the runner for detached runs.
+
+Other programs control a run with files:
+
+| File | Effect |
+| --- | --- |
+| `<agentDir>/ext/subagents/mailbox/<run id>/<name>.json` with `{ from, agent, text, sentAt, kind: "steer" }` | The run reads it as steering after its current tool call |
+| `<run dir>/control/stop` | Stops the run |
+| `<run dir>/control/background` | Moves a foreground run to the background |
+
+The extension (or the runner) takes each control file within half a second and removes it.
 
 The system prompt section `subagents` lists each enabled agent with the first sentence of its description when the `subagent` tool is active. `action: list` gives the full descriptions, tools, and models. On a pi with context entries, the section lists only the agents that pi does not list (see below).
 
@@ -432,7 +494,7 @@ In print mode (`pi -p`) pi would end the run while background runs still work. B
 | `piBin` | unset | pi binary for children |
 | `extraArgs` | `[]` | Extra child arguments |
 
-Changing `toolSpec`, `scheduling`, `worktrees`, `workflows`, `workflowDocs`, or `blockMainSpawn` in `/agents settings` registers the tools again at once; in the file, it applies at the next session start or `/reload`.
+Changing `toolSpec`, `scheduling`, `worktrees`, `workflows`, `workflowDocs`, `blockMainSpawn`, or `messaging` in the Settings tab or with `/agents set` registers the tools again and changes the active tools at once; a change made in the file applies at the next session start or `/reload`.
 
 ## Crates
 

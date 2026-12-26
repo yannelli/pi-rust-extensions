@@ -228,7 +228,7 @@ pub async fn flush_later(app: App, host: Host) {
     let window = std::time::Duration::from_millis(app.config(&host).batch_ms);
     tokio::time::sleep(window + std::time::Duration::from_millis(50)).await;
     if let Some((runs, mode)) = app.outbox.take_ready(window, false)
-        && !deliver_with_retry(&host, notify_message(&runs, mode), "subagents").await
+        && !send_notices(&host, runs.clone(), mode).await
     {
         app.outbox.push(runs, mode);
     }
@@ -270,6 +270,71 @@ pub async fn deliver_with_retry(host: &Host, message: CustomMessage, source: &st
     false
 }
 
+/// The runs grouped by outcome (completed, failed, stopped), in that order. Clients such as
+/// Paseo give every run of one notice the status of its header, so a batch goes out as one
+/// notice per outcome.
+pub fn by_outcome(runs: Vec<Run>) -> Vec<Vec<Run>> {
+    let mut groups: Vec<Vec<Run>> = vec![Vec::new(), Vec::new(), Vec::new()];
+    for run in runs {
+        let group = match run.status {
+            Status::Completed => 0,
+            Status::Cancelled => 2,
+            _ => 1,
+        };
+        groups[group].push(run);
+    }
+    groups.into_iter().filter(|g| !g.is_empty()).collect()
+}
+
+/// The custom message type that settles a child of a batch result.
+pub const RESULT_TYPE: &str = "subagent_result";
+
+/// The `subagent_result` message of a finished batch child: hidden, short, and without a turn.
+pub fn result_message(run: &Run) -> CustomMessage {
+    let status = match run.status {
+        Status::Completed => "completed",
+        Status::Cancelled => "cancelled",
+        _ => "failed",
+    };
+    let mut details = json!({ "id": run.id, "status": status, "sessionFile": run.session_file });
+    if run.status == Status::Failed {
+        details["error"] = json!(
+            run.progress
+                .error
+                .clone()
+                .unwrap_or_else(|| "the run failed".into())
+        );
+    }
+    CustomMessage::new(
+        RESULT_TYPE,
+        format!("Subagent run {} ({}) {status}.", run.id, run.agent),
+    )
+    .display(false)
+    .details(details)
+    .deliver_as(DeliverAs::FollowUp)
+    .trigger_turn(false)
+}
+
+/// Sends the `subagent_result` messages of the batch children among `runs`.
+pub async fn send_results(host: &Host, runs: &[Run]) {
+    for run in runs.iter().filter(|r| r.batch_child) {
+        if let Err(err) = host.send_message(result_message(run)).await {
+            pi_ext_sdk::debug!("subagent_result of {} not sent: {}", run.id, err.message());
+        }
+    }
+}
+
+/// Sends the notices of finished runs, one per outcome; `false` when pi took none of them.
+pub async fn send_notices(host: &Host, runs: Vec<Run>, mode: &str) -> bool {
+    send_results(host, &runs).await;
+    let mut sent = false;
+    for group in by_outcome(runs) {
+        let mode = if group.len() > 1 { "parallel" } else { mode };
+        sent |= deliver_with_retry(host, notify_message(&group, mode), "subagents").await;
+    }
+    sent
+}
+
 /// The header line, then per run its directory and session file, then the run results.
 pub fn notify_text(runs: &[Run]) -> String {
     let header = match (runs, store::call_state(runs)) {
@@ -286,7 +351,7 @@ pub fn notify_text(runs: &[Run]) -> String {
     for run in runs {
         lines.push(format!(
             "Retention-managed async directory: {}",
-            run.dir().display()
+            run.call_dir().display()
         ));
         lines.push(format!("Session file: {}", run.session_file.display()));
     }
@@ -374,13 +439,22 @@ pub fn add_batch_fields(details: &mut Value, runs: &[Run]) {
         return;
     }
     details["status"] = json!("batch");
-    details["children"] = runs
-        .iter()
+    details["children"] = children(runs);
+}
+
+/// The `children` rows of a batch result; an active run is `started`.
+pub fn children(runs: &[Run]) -> Value {
+    runs.iter()
         .map(|r| {
+            let status = if r.status.is_active() {
+                json!("started")
+            } else {
+                json!(r.status)
+            };
             json!({
                 "id": r.id, "name": r.agent, "agent": r.agent, "task": r.task,
-                "status": r.status, "sessionFile": r.session_file,
+                "status": status, "sessionFile": r.session_file,
             })
         })
-        .collect();
+        .collect()
 }

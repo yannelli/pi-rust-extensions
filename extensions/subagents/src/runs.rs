@@ -79,6 +79,8 @@ pub struct RunMeta {
     pub workflow: Option<String>,
     pub worktree: Option<Worktree>,
     pub created_ms: u64,
+    /// The Todo Tree task the run is assigned to.
+    pub todo_id: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +119,13 @@ pub struct Run {
     /// Warnings of the call, such as a fallback agent or a model outside the scope.
     pub notes: Vec<String>,
     pub created_ms: u64,
+    pub todo_id: Option<u64>,
+    /// The directory of the background call the run belongs to (`asyncDir`): its first run's
+    /// directory, with `status.json`. Empty for a foreground run.
+    pub async_dir: PathBuf,
+    /// The run is a child of a `status: "batch"`/`"started"` result, whose readers (Paseo)
+    /// settle it from a `subagent_result` message.
+    pub batch_child: bool,
 }
 
 impl Run {
@@ -150,6 +159,9 @@ impl Run {
             wrap_up_sent: false,
             notes: Vec::new(),
             created_ms: now_ms(),
+            todo_id: None,
+            async_dir: PathBuf::new(),
+            batch_child: false,
         }
     }
 
@@ -166,6 +178,7 @@ impl Run {
             workflow: meta.workflow.clone(),
             worktree: meta.worktree.clone(),
             created_ms: meta.created_ms,
+            todo_id: meta.todo_id,
             ..Run::new(&meta.id, &meta.agent, &meta.task, background)
         }
     }
@@ -186,11 +199,21 @@ impl Run {
             workflow: self.workflow.clone(),
             worktree: self.worktree.clone(),
             created_ms: self.created_ms,
+            todo_id: self.todo_id,
         }
     }
 
     pub fn dir(&self) -> &Path {
         self.session_file.parent().unwrap_or(Path::new(""))
+    }
+
+    /// The call directory Paseo and other readers know the run by.
+    pub fn call_dir(&self) -> &Path {
+        if self.async_dir.as_os_str().is_empty() {
+            self.dir()
+        } else {
+            &self.async_dir
+        }
     }
 
     /// Time since the run got its slot, or since it was queued while it waits.
@@ -239,6 +262,14 @@ impl Run {
             text = format!("{text}\n\n[{note}]");
         }
         text
+    }
+
+    /// The child's todo progress, from its last `todo` or `todo_tree` result.
+    pub fn todo(&self) -> Option<crate::stream::TodoProgress> {
+        self.progress
+            .todo
+            .as_ref()
+            .and_then(crate::stream::todo_progress)
     }
 
     /// Own usage plus the usage of the run's children.

@@ -267,9 +267,22 @@ async fn a_foreground_run_moves_to_the_background() {
         text_of(&first)
     );
     assert_eq!(first["result"]["isError"], Value::Null);
+    let details = &first["result"]["details"];
+    assert_eq!(
+        details["results"],
+        json!([]),
+        "a moved call reports like an async call: {details}"
+    );
+    let dir = details["asyncDir"].as_str().unwrap().to_owned();
+    assert!(std::path::Path::new(&dir).join("status.json").is_file());
     let notice = host.until_method("session.sendMessage").await;
     assert_eq!(notice["customType"], "subagent-notify");
     assert!(notice["content"].as_str().unwrap().contains("done later"));
+    assert_eq!(
+        notice_dirs(&notice).1,
+        [dir],
+        "Paseo matches the notice by this directory"
+    );
     host.finish().await;
 }
 
@@ -768,5 +781,273 @@ async fn the_wrap_up_warning_goes_out_at_the_soft_turn_limit() {
         text.starts_with("<turn-limit>") && text.contains("You have 2 more turns"),
         "{text}"
     );
+    host.finish().await;
+}
+
+#[tokio::test]
+async fn text_clients_get_answers_and_settings_change_the_tools() {
+    let d = dirs(&scripted_events("ok"), 0);
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    let mut rpc = ctx(&d.cwd);
+    rpc["mode"] = json!("rpc");
+    host.answer("tools.getAll", json!([{ "name": "subagent" }]));
+    host.request(
+        9,
+        "event",
+        json!({ "name": "session_start", "event": { "type": "session_start" }, "ctx": rpc }),
+    )
+    .await;
+    seen_or_next(&mut host, "register.tool", |p| {
+        p["name"] == "subagent_workflow"
+    })
+    .await;
+    let command = |args: &str| json!({ "name": "agents", "args": args, "ctx": rpc.clone() });
+
+    host.request(1, "command.run", command("")).await;
+    host.until_response(1).await;
+    let notice = seen_or_next(&mut host, "ui.notify", |n| {
+        n["message"].as_str().unwrap_or("").starts_with("- explore")
+    })
+    .await;
+    assert!(
+        notice["message"]
+            .as_str()
+            .unwrap()
+            .contains("general-purpose")
+    );
+    assert!(
+        host.seen_of("ui.custom").is_empty(),
+        "no panel without a TUI"
+    );
+
+    host.answer(
+        "tools.getActive",
+        json!(["read", "subagent", "subagent_workflow", "agent_message"]),
+    );
+    host.request(2, "command.run", command("set workflows off"))
+        .await;
+    host.until_response(2).await;
+    let active = seen_or_next(&mut host, "tools.setActive", |_| true).await;
+    assert_eq!(
+        active["names"],
+        json!(["read", "subagent", "agent_message"]),
+        "{active}"
+    );
+    let config: Value =
+        serde_json::from_str(&std::fs::read_to_string(d.agent.join("ext/subagents.json")).unwrap())
+            .unwrap();
+    assert_eq!(config["workflows"], false);
+
+    host.request(3, "command.run", command("set scheduling off"))
+        .await;
+    host.until_response(3).await;
+    let tools: Vec<Value> = host
+        .seen_of("register.tool")
+        .into_iter()
+        .filter(|t| t["name"] == "subagent")
+        .collect();
+    let last = tools.last().expect("subagent registered again");
+    assert!(
+        last["parameters"]["properties"].get("schedule").is_none(),
+        "{last}"
+    );
+
+    host.request(4, "command.run", command("set maxDepth 99"))
+        .await;
+    host.until_response(4).await;
+    seen_or_next(&mut host, "ui.notify", |n| {
+        n["message"].as_str().unwrap_or("").contains("use 1 to 10")
+    })
+    .await;
+
+    host.request(5, "command.run", command("settings")).await;
+    host.until_response(5).await;
+    let list = seen_or_next(&mut host, "ui.notify", |n| {
+        n["message"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with("Subagent settings")
+    })
+    .await;
+    let text = list["message"].as_str().unwrap();
+    assert!(
+        text.contains("- Workflows `workflows`: off (global)")
+            && text.contains("- Schedules `scheduling`: off (global)"),
+        "{text}"
+    );
+
+    host.request(6, "command.run", command("reset workflows"))
+        .await;
+    host.until_response(6).await;
+    let config: Value =
+        serde_json::from_str(&std::fs::read_to_string(d.agent.join("ext/subagents.json")).unwrap())
+            .unwrap();
+    assert!(config.get("workflows").is_none(), "{config}");
+    host.finish().await;
+}
+
+/// The first line and the `Retention-managed async directory:` lines of a notice, as Paseo
+/// matches them against the `asyncDir` of the tool result.
+fn notice_dirs(notice: &Value) -> (String, Vec<String>) {
+    let text = notice["content"].as_str().unwrap();
+    let dirs = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("Retention-managed async directory: "))
+        .map(str::to_owned)
+        .collect();
+    (text.lines().next().unwrap().to_owned(), dirs)
+}
+
+#[tokio::test]
+async fn notices_name_the_call_directory_and_split_by_outcome() {
+    let d = dirs(&scripted_events("ok"), 0);
+    configure(&d.agent, json!({ "batchMs": 600 }));
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    let first = call(
+        &mut host,
+        1,
+        json!({ "agent": "explore", "task": "a", "async": true }),
+        &d.cwd,
+    )
+    .await;
+    let first_dir = first["result"]["details"]["asyncDir"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let notice = seen_or_next(&mut host, "session.sendMessage", |m| {
+        m["customType"] == "subagent-notify"
+    })
+    .await;
+    assert_eq!(notice_dirs(&notice).1, std::slice::from_ref(&first_dir));
+    let id = first["result"]["details"]["asyncId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // A resumed run continues the old session but is a new call with its own directory.
+    let resumed = call(
+        &mut host,
+        2,
+        json!({ "action": "resume", "id": id, "task": "more", "async": true }),
+        &d.cwd,
+    )
+    .await;
+    let resumed_dir = resumed["result"]["details"]["asyncDir"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(resumed_dir, first_dir);
+    assert!(
+        std::path::Path::new(&resumed_dir)
+            .join("status.json")
+            .is_file()
+    );
+    let notice = seen_or_next(&mut host, "session.sendMessage", |m| {
+        m["customType"] == "subagent-notify" && notice_dirs(m).1 == [resumed_dir.clone()]
+    })
+    .await;
+    assert!(
+        notice_dirs(&notice)
+            .0
+            .starts_with("Background task completed: **explore**")
+    );
+
+    // One completed and one failed call in one batch window: one notice per outcome.
+    call(
+        &mut host,
+        3,
+        json!({ "agent": "explore", "task": "ok", "async": true }),
+        &d.cwd,
+    )
+    .await;
+    call(
+        &mut host,
+        4,
+        json!({ "agent": "explore", "task": "bad", "async": true, "cwd": "missing" }),
+        &d.cwd,
+    )
+    .await;
+    let mut headers = Vec::new();
+    while headers.len() < 2 {
+        let message = host.until_method("session.sendMessage").await;
+        if message["customType"] == "subagent-notify" {
+            headers.push(notice_dirs(&message).0);
+        }
+    }
+    headers.sort();
+    assert!(
+        headers[0].starts_with("Background task completed:"),
+        "{headers:?}"
+    );
+    assert!(
+        headers[1].starts_with("Background task failed:"),
+        "{headers:?}"
+    );
+    host.finish().await;
+}
+
+#[tokio::test]
+async fn runs_keep_a_state_file_and_obey_control_files() {
+    let d = dirs(&scripted_events("ok"), 3);
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    let mut session = ctx(&d.cwd);
+    session["sessionId"] = json!("sess-1");
+    host.request(9, "event", json!({ "name": "session_start", "event": { "type": "session_start" }, "ctx": session.clone() })).await;
+    let started = json!({ "toolCallId": "c", "name": "subagent", "params": { "agent": "explore", "task": "Slow", "async": true }, "ctx": session });
+    host.request(1, "tool.execute", started).await;
+    let response = host.until_response(1).await;
+    let id = response["result"]["details"]["asyncId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let dir = d.agent.join("ext/subagents/runs").join(&id);
+    let state_file = dir.join("state.json");
+    let read = || -> Value {
+        serde_json::from_str(&std::fs::read_to_string(&state_file).unwrap_or_default())
+            .unwrap_or(Value::Null)
+    };
+    for _ in 0..60 {
+        if read()["status"] == "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let state = read();
+    assert_eq!(
+        (
+            state["v"].as_u64(),
+            state["owner"].as_str(),
+            state["status"].as_str()
+        ),
+        (Some(1), Some("sess-1"), Some("running")),
+        "{state}"
+    );
+    assert_eq!(state["handle"], "explore-1");
+    std::fs::create_dir_all(dir.join("control")).unwrap();
+    std::fs::write(dir.join("control/stop"), "").unwrap();
+    let notice = seen_or_next(&mut host, "session.sendMessage", |m| {
+        m["customType"] == "subagent-notify"
+    })
+    .await;
+    assert!(
+        notice["content"]
+            .as_str()
+            .unwrap()
+            .starts_with("Background task stopped"),
+        "{notice}"
+    );
+    assert!(
+        !dir.join("control/stop").exists(),
+        "the control file is taken"
+    );
+    for _ in 0..20 {
+        if read()["status"] == "cancelled" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(read()["status"], "cancelled");
     host.finish().await;
 }

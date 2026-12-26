@@ -175,6 +175,10 @@ pub async fn spawn(
     let ids: Vec<String> = prepared.iter().map(|p| p.id.clone()).collect();
     let async_dir = launch.runs_root.join(&ids[0]);
     if background {
+        for id in &ids {
+            app.runs
+                .update(id, |run| run.async_dir.clone_from(&async_dir));
+        }
         let prepared =
             match crate::detached::launch(app, &caller, &launch, prepared, request.mode).await {
                 Ok(()) => Vec::new(),
@@ -276,6 +280,10 @@ async fn wait_foreground(
     let moved_ids: Vec<String> = moved.iter().map(|s| s.id.clone()).collect();
     if !moved.is_empty() {
         let dir = launch.runs_root.join(&moved_ids[0]);
+        for id in &moved_ids {
+            app.runs.update(id, |run| run.async_dir.clone_from(&dir));
+        }
+        crate::store::write_status(&dir, &crate::actions::collect(app, &moved_ids));
         tokio::spawn(crate::actions::report_when_done(
             app.clone(),
             caller.host.clone(),

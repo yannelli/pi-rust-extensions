@@ -265,6 +265,12 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
     Ok(result)
 }
 
+fn mark_batch_children(app: &App, ids: &[String]) {
+    for id in ids {
+        app.runs.update(id, |run| run.batch_child = true);
+    }
+}
+
 /// Drops `action: "run"` before pi validates the call, because the schema does not list it:
 /// Paseo shows a run only when the call has no `action`. Older prompts still send it.
 pub fn prepare(mut args: Value) -> Value {
@@ -382,12 +388,44 @@ use action status with an id to check progress, or action steer to redirect a ru
         details["results"] = json!([]);
         details["asyncId"] = json!(outcome.ids[0]);
         details["asyncDir"] = json!(outcome.async_dir);
+        if outcome.mode == "parallel" {
+            // Paseo shows the children of a parallel call from these rows, and settles each one
+            // from its `subagent_result` message.
+            details["status"] = json!("started");
+            details["children"] = crate::actions::children(&outcome.runs);
+            mark_batch_children(&app, &outcome.ids);
+        }
         return Ok(ToolResult::text(text).details(details));
     }
     let runs = outcome.runs;
+    // A call whose runs all moved to the background reports like an async call, so Paseo and
+    // other readers follow it through its directory and its notice.
+    if !outcome.moved.is_empty() && outcome.moved.len() == runs.len() {
+        let dir = runs
+            .first()
+            .map(|r| r.async_dir.clone())
+            .unwrap_or_default();
+        let mut details = call_details(&runs, outcome.mode);
+        details["results"] = json!([]);
+        details["asyncId"] = json!(outcome.moved[0]);
+        details["asyncDir"] = json!(dir);
+        details["movedToBackground"] = json!(outcome.moved);
+        if outcome.mode == "parallel" {
+            details["status"] = json!("started");
+            details["children"] = crate::actions::children(&runs);
+            mark_batch_children(&app, &outcome.moved);
+        }
+        let text = format!(
+            "The user moved {} to the background; the results arrive as a message when they finish. \
+Use action status with an id to check progress, or action steer to redirect a run.",
+            outcome.moved.join(", ")
+        );
+        return Ok(ToolResult::text(text).details(details));
+    }
     let mut details = call_details(&runs, outcome.mode);
     if outcome.mode == "parallel" {
         add_batch_fields(&mut details, &runs);
+        mark_batch_children(&app, &outcome.moved);
     }
     let mut text = render::final_text(&runs);
     if !outcome.moved.is_empty() {

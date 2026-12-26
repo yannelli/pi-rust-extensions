@@ -55,6 +55,9 @@ pub struct Call {
     /// `<agentDir>/ext/subagents/mailbox`, for the wrap-up warnings.
     #[serde(default)]
     pub mailbox: Option<PathBuf>,
+    /// The directory of this file. Older calls lack it; [`read_call`] fills it in.
+    #[serde(default)]
+    pub async_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -118,10 +121,20 @@ impl Call {
     /// The runs with their state in `report`; a run that `report` lacks is running.
     pub fn runs(&self, report: Option<&Report>) -> Vec<Run> {
         let state = |id: &str| report.and_then(|r| r.runs.iter().find(|run| run.id == id));
+        let dir = self.dir();
         self.runs
             .iter()
-            .map(|run| run.run(self.created_ms, state(&run.id)))
+            .map(|run| Run {
+                async_dir: dir.clone(),
+                batch_child: self.mode == "parallel",
+                ..run.run(self.created_ms, state(&run.id))
+            })
             .collect()
+    }
+
+    /// The call's directory (`asyncDir`), as `call.json` records it.
+    pub fn dir(&self) -> PathBuf {
+        self.async_dir.clone().unwrap_or_default()
     }
 }
 
@@ -206,7 +219,8 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
 
 /// The call in `dir`; `None` without a readable `call.json` of this version.
 pub fn read_call(dir: &Path) -> Option<Call> {
-    let call: Call = read_json(&dir.join(CALL_FILE))?;
+    let mut call: Call = read_json(&dir.join(CALL_FILE))?;
+    call.async_dir = Some(dir.to_owned());
     (call.version == VERSION && !call.runs.is_empty()).then_some(call)
 }
 

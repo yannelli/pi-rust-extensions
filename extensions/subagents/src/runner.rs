@@ -116,10 +116,14 @@ async fn serve(dir: PathBuf) -> ExitCode {
     let mut next = 0;
     write_report(&dir, &runs, call::STATE_FILE);
     let mut written = call::now_ms();
+    let root = dir.parent().unwrap_or(&dir).to_owned();
+    let mut states = store::StateFiles::default();
     loop {
         for (index, run) in call.runs.iter().enumerate() {
             let active = runs.get(&run.id).is_some_and(|r| r.status.is_active());
-            if !active || !call::stop_requested(&dir, &run.id) {
+            let stop =
+                call::stop_requested(&dir, &run.id) || store::take_control(&root, &run.id, "stop");
+            if !active || !stop {
                 continue;
             }
             runs.cancel(&run.id);
@@ -210,6 +214,7 @@ async fn serve(dir: PathBuf) -> ExitCode {
         let beat = call::now_ms().saturating_sub(written) >= call::HEARTBEAT.as_millis() as u64;
         if changed.swap(false, Ordering::SeqCst) || beat {
             write_report(&dir, &runs, call::STATE_FILE);
+            states.write(&root, &runs.all());
             written = call::now_ms();
         }
         if next == call.runs.len() && children.is_empty() {
@@ -221,6 +226,7 @@ async fn serve(dir: PathBuf) -> ExitCode {
         }
     }
     store::write_status(&dir, &runs.all());
+    states.write(&root, &runs.all());
     write_report(&dir, &runs, call::STATE_FILE);
     write_report(&dir, &runs, call::RESULT_FILE);
     ExitCode::SUCCESS

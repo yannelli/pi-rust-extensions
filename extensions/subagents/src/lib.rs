@@ -234,6 +234,10 @@ fn build(app: App) -> Extension {
         .on_start(move |host: Host| detached::serve(detached_app.clone(), host))
         .on_start({
             let app = shutdown_app.clone();
+            move |host: Host| store::serve(app.clone(), host)
+        })
+        .on_start({
+            let app = shutdown_app.clone();
             move |host: Host| on_session_start(app.clone(), host)
         })
         .on_shutdown(move |host: Host| {

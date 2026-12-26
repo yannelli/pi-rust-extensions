@@ -88,8 +88,9 @@ pub async fn launch(
         slots: Some(launch.slots.clone()),
         max_background: launch.max_background,
         mailbox: Some(crate::messaging::mailbox_root(&launch.agent_dir)),
+        async_dir: prepared.first().map(|p| launch.runs_root.join(&p.id)),
     };
-    let dir = launch.runs_root.join(call.async_id());
+    let dir = call.dir();
     store::write_status(&dir, &call.runs(None));
     if let Err(err) = start_runner(&exe, &dir, &call).await {
         pi_ext_sdk::warn!("cannot start the subagents runner, so the runs stay in pi: {err}");
@@ -98,7 +99,10 @@ pub async fn launch(
     }
     let mut events = Vec::new();
     for run in &call.runs {
-        app.runs.update(&run.id, |known| known.detached = true);
+        app.runs.update(&run.id, |known| {
+            known.detached = true;
+            known.async_dir.clone_from(&dir);
+        });
         events.push((START_CHANNEL, start_payload(&run.id, &run.agent)));
         let label = format!("{}: {}", run.agent, crate::runs::first_line(&run.task, 60));
         events.push((
@@ -290,19 +294,28 @@ impl Tracker {
         if runs.len() > 1 {
             mode = "parallel";
         }
-        let sent = match host.send_message(notify_message(&runs, mode)).await {
-            Ok(()) => {
-                emit(host, WAKE_CHANNEL, wake_data("subagents")).await;
-                true
-            }
-            Err(err) => {
-                pi_ext_sdk::debug!("subagent result not delivered yet: {}", err.message());
-                if let Some((local_runs, local_mode)) = local {
-                    app.outbox.push(local_runs, local_mode);
+        crate::actions::send_results(host, &runs).await;
+        let local_ids: HashSet<String> = local
+            .iter()
+            .flat_map(|(r, _)| r.iter().map(|run| run.id.clone()))
+            .collect();
+        let mut sent = true;
+        let mut unsent_local = Vec::new();
+        for group in crate::actions::by_outcome(runs) {
+            let group_mode = if group.len() > 1 { "parallel" } else { mode };
+            match host.send_message(notify_message(&group, group_mode)).await {
+                Ok(()) => emit(host, WAKE_CHANNEL, wake_data("subagents")).await,
+                Err(err) => {
+                    pi_ext_sdk::debug!("subagent result not delivered yet: {}", err.message());
+                    sent = false;
+                    unsent_local
+                        .extend(group.into_iter().filter(|run| local_ids.contains(&run.id)));
                 }
-                false
             }
-        };
+        }
+        if let Some((_, local_mode)) = local {
+            app.outbox.push(unsent_local, local_mode);
+        }
         for id in ready {
             if let Some(tracked) = self.calls.get_mut(&id) {
                 tracked.sent(sent);
