@@ -102,7 +102,7 @@ pub fn spec_for(config: &Config) -> ToolSpec {
     let mut props = task_props.clone();
     let props = props.as_object_mut().expect("object");
     let action_text = if full {
-        "Omit to run `task` or `tasks`. output pages a run's whole answer; steer sends `message` to a running run; resume continues a finished run (`id`) with `task`; background moves a foreground run; schedules and unschedule list and cancel schedules"
+        "Omit to run `task` or `tasks`. output pages a run's whole answer; steer sends `message` to a running run; resume continues a finished run (`id`) with `task` or `message`; background moves a foreground run; schedules and unschedule list and cancel schedules"
     } else {
         "Omit to run `task` or `tasks`"
     };
@@ -166,12 +166,15 @@ pub fn spec_for(config: &Config) -> ToolSpec {
             "Run id or handle for an action",
         ),
     );
-    props.insert("message".into(), json!({ "type": "string" }));
+    props.insert(
+        "message".into(),
+        d(json!({ "type": "string" }), "Text for steer or resume"),
+    );
     props.insert(
         "resume".into(),
         d(
             json!({ "type": "string" }),
-            "Run id or handle to continue with `task`",
+            "Run id or handle to continue with `task` or `message`",
         ),
     );
     props.insert("offset".into(), json!({ "type": "integer", "minimum": 0 }));
@@ -190,7 +193,7 @@ pub fn spec_for(config: &Config) -> ToolSpec {
         "Run tasks in child pi agents. They do not see this conversation unless `fork` is set, so state each \
 task's paths, goals, and constraints. `tasks` run in parallel; `async: true` runs in the background and the \
 result arrives as a message. Steer a running run with action steer, read a long answer with action output, \
-and continue a finished run with action resume.",
+and continue a finished run with action resume, `id`, and `task` or `message`.",
     );
     if config.block_main_spawn && !crate::command::Nesting::from_env().is_child() {
         description.push_str(
@@ -244,11 +247,16 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
         "schedules" => crate::schedule::list_result(&app, &host),
         "unschedule" => crate::schedule::cancel_result(&app, &host, id),
         "resume" => {
-            let key = id.or(params.resume.as_deref()).map(str::to_owned);
+            let Some(key) = id
+                .or(params.resume.as_deref())
+                .filter(|id| !id.trim().is_empty())
+            else {
+                return Ok(ToolResult::error("Pass the run id or handle to resume."));
+            };
             run(
                 app,
                 Params {
-                    resume: key,
+                    resume: Some(key.to_owned()),
                     action: None,
                     ..params
                 },
@@ -297,12 +305,17 @@ pub fn request_of(params: &Params) -> std::result::Result<Request, String> {
         "parallel"
     };
     if tasks.is_empty() {
-        let task = params.task.clone().filter(|t| !t.trim().is_empty());
-        let task = match (task, &params.resume) {
-            (Some(task), _) => task,
-            (None, Some(_)) => "Continue.".to_owned(),
-            (None, None) => return Err("Pass `task` or `tasks`.".into()),
-        };
+        let task = params.task.as_deref().filter(|t| !t.trim().is_empty());
+        let task = if params.resume.is_some() {
+            let message = params.message.as_deref().filter(|m| !m.trim().is_empty());
+            if task.is_some() && message.is_some() && task != message {
+                return Err("Pass either `task` or `message` to resume.".into());
+            }
+            task.or(message).unwrap_or("Continue.")
+        } else {
+            task.ok_or("Pass `task` or `tasks`.")?
+        }
+        .to_owned();
         tasks.push(TaskRequest {
             agent: params.agent.clone(),
             task,
@@ -319,6 +332,9 @@ pub fn request_of(params: &Params) -> std::result::Result<Request, String> {
             resume: params.resume.clone(),
         });
     } else {
+        if params.resume.is_some() {
+            return Err("Resume one run at a time with `task` or `message`.".into());
+        }
         if params.todo_id.is_some() {
             return Err("For parallel runs, set todoId on each assigned task.".into());
         }

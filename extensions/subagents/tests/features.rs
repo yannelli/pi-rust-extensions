@@ -143,6 +143,48 @@ async fn foreground_pool_queues_runs_beyond_the_limit() {
 }
 
 #[tokio::test]
+async fn resume_passes_message_to_the_child_and_rejects_conflicting_text() {
+    let d = dirs(&scripted_events("ok"), 0);
+    let mut host = TestHost::start(pi_ext_subagents::extension());
+    host.initialize(&d.agent, &d.cwd).await;
+    let first = call(
+        &mut host,
+        1,
+        json!({"agent":"general-purpose","task":"Remember kestrel"}),
+        &d.cwd,
+    )
+    .await;
+    let id = &first["result"]["details"]["id"];
+    let message = "What codeword were you asked to remember?";
+    let resumed = call(
+        &mut host,
+        2,
+        json!({"action":"resume","id":id,"message":message}),
+        &d.cwd,
+    )
+    .await;
+    assert_eq!(
+        resumed["result"]["details"]["runs"][0]["resumedFrom"], *id,
+        "{resumed}"
+    );
+    assert_eq!(args_of(&d.fake).last().map(String::as_str), Some(message));
+    for params in [
+        json!({"action":"resume","id":id,"task":"one","message":"two"}),
+        json!({"action":"resume","task":"new task"}),
+        json!({"action":"resume","id":id,"message":"one","tasks":[{"task":"two"}]}),
+    ] {
+        let response = call(&mut host, 3, params, &d.cwd).await;
+        assert_eq!(response["result"]["isError"], true, "{response}");
+    }
+    call(&mut host, 4, json!({"action":"resume","id":id}), &d.cwd).await;
+    assert_eq!(
+        args_of(&d.fake).last().map(String::as_str),
+        Some("Continue.")
+    );
+    host.finish().await;
+}
+
+#[tokio::test]
 async fn steer_reaches_a_running_run_and_resume_continues_its_session() {
     let d = dirs(&scripted_events("first answer"), 2);
     let mut host = TestHost::start(pi_ext_subagents::extension());

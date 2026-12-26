@@ -19,7 +19,7 @@ Runs tasks in child pi processes. Four built-in agents: `explore` (read-only sea
 
 | Param | Use |
 | --- | --- |
-| `action` | Omit it to run `task` or `tasks`. `list` (agents), `status` (all runs, or one by `id`), `output` (a run's whole answer, in pages), `steer` (`id`, `message`), `stop` (`id`), `resume` (`id`, `task`), `background` (`id`, else the waiting foreground call), `schedules`, `unschedule` (`id`). |
+| `action` | Omit it to run `task` or `tasks`. `list` (agents), `status` (all runs, or one by `id`), `output` (a run's whole answer, in pages), `steer` (`id`, `message`), `stop` (`id`), `resume` (`id`, `task` or `message`), `background` (`id`, else the waiting foreground call), `schedules`, `unschedule` (`id`). |
 | `agent` | Agent type, matched without case (`Explore`, `general_purpose`, or a unique prefix such as `adv`). Default `explore`. |
 | `task` | The full task. The child does not see the parent conversation unless `fork` is set. |
 | `tasks` | `[{ agent?, task, ...options }]`: tasks that run in parallel. Each task takes the options below; a call-level option applies to tasks that do not set it. |
@@ -34,7 +34,7 @@ Runs tasks in child pi processes. Four built-in agents: `explore` (read-only sea
 | `schema` | A JSON Schema the final answer must match. |
 | `maxTurns` | The turn limit of this run. |
 | `todoId` | Positive integer. Assign the child a task and its descendants on the shared [Todo Tree](../todo-tree/README.md) board. |
-| `resume` | The id or handle of a finished run to continue with `task`. |
+| `resume` | The id or handle of a finished run to continue with `task` or `message`. |
 | `schedule` | Start the run later: `{ cron \| every \| in \| at, maxRuns?, name? }`. See [Schedules](#schedules). |
 | `id`, `message`, `offset`, `limit` | For the actions. |
 
@@ -57,7 +57,7 @@ These are the fields of the `pi-subagents` result, so Paseo links each `subagent
 
 - `output` returns the whole answer of a run, 20,000 characters at a time (`offset`, `limit`), with its structured value in `details.structured`. It also finds finished runs of earlier pi sessions from their run directories.
 - `steer` writes the message to the run's mailbox. The child reads it after its current tool call and gets it as steering (`<steering from="...">`), without a restart. A queued run reads it when it starts. A finished run answers "use action resume".
-- `resume` starts a new run that continues the finished run's session file with `task`, so the agent keeps its whole conversation. It keeps the agent, the model, the working directory or worktree, and the handle. Only the agent that started a run can resume it.
+- `resume` starts a new run that continues the finished run's session file with `task` or `message`. Omitting both sends `Continue.` Conflicting values are rejected. It keeps the agent, the model, the working directory or worktree, and the handle. Only the agent that started a run can resume it.
 - `background` moves a waiting foreground run to the background (see [the handoff](#the-handoff)).
 
 ## Runs and pools
