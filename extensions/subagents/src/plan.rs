@@ -125,7 +125,17 @@ pub(crate) async fn jobs_of(
     let agents = app.agents(host);
     let runs_root = store::runs_root(&host.agent_dir());
     let own = owner(host);
-    let ids: Vec<_> = request.tasks.iter().map(|t| t.todo_id).collect();
+    // A resumed run keeps its Todo Tree task unless the call names another.
+    let ids: Vec<_> = request
+        .tasks
+        .iter()
+        .map(|t| {
+            t.todo_id.or_else(|| {
+                let key = t.resume.as_deref()?;
+                jobs::read_meta(app, &runs_root, key)?.todo_id
+            })
+        })
+        .collect();
     let session = caller.snapshot.session_id.clone().unwrap_or_default();
     let scopes = crate::todo::assignments(host, &session, &ids)
         .await
@@ -144,7 +154,7 @@ pub(crate) async fn jobs_of(
         .map(|m| format!("{}/{}", m.provider, m.id))
         .collect();
     let mut jobs = Vec::new();
-    for (task, todo) in request.tasks.iter().zip(scopes) {
+    for ((task, todo), todo_id) in request.tasks.iter().zip(scopes).zip(ids.iter().copied()) {
         let mut notes = Vec::new();
         let resume = match task.resume.as_deref().filter(|r| !r.trim().is_empty()) {
             Some(key) => {
@@ -260,6 +270,7 @@ pub(crate) async fn jobs_of(
             overrides,
             cwd: dir,
             todo,
+            todo_id,
             handle: task.handle.clone(),
             notes,
             worktree: worktree && resume.is_none(),

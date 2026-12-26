@@ -287,6 +287,40 @@ pub fn message_text(message: &Value) -> String {
     }
 }
 
+/// Done and total tasks of a child's `todo` or `todo_tree` details, and the task in progress.
+/// Deleted tasks do not count; with `parentId`s (Todo Tree) only leaves count.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TodoProgress {
+    pub done: usize,
+    pub total: usize,
+    pub current: Option<String>,
+}
+
+pub fn todo_progress(details: &Value) -> Option<TodoProgress> {
+    let tasks = details["tasks"].as_array()?;
+    let live: Vec<&Value> = tasks.iter().filter(|t| t["status"] != "deleted").collect();
+    let parents: std::collections::HashSet<u64> =
+        live.iter().filter_map(|t| t["parentId"].as_u64()).collect();
+    let leaves: Vec<&&Value> = live
+        .iter()
+        .filter(|t| t["id"].as_u64().is_none_or(|id| !parents.contains(&id)))
+        .collect();
+    if leaves.is_empty() {
+        return None;
+    }
+    let current = leaves
+        .iter()
+        .find(|t| t["status"] == "in_progress")
+        .and_then(|t| t["subject"].as_str().or_else(|| t["activeForm"].as_str()))
+        .map(str::to_owned);
+    Some(TodoProgress {
+        done: leaves.iter().filter(|t| t["status"] == "completed").count(),
+        total: leaves.len(),
+        current,
+    })
+}
+
 /// One short line for tool arguments: the path, command, or pattern when present.
 pub fn summarize(args: &Value) -> String {
     let keys = [
@@ -346,6 +380,33 @@ mod tests {
         );
         p.apply(&json!({"type": "output", "value": {"ok": true}}));
         assert!(p.output().contains("\"ok\": true"));
+    }
+
+    #[test]
+    fn todo_progress_counts_leaves_and_names_the_current_task() {
+        let flat = json!({ "tasks": [
+            { "id": 1, "subject": "Scan", "status": "completed" },
+            { "id": 2, "subject": "Fix", "status": "in_progress" },
+            { "id": 3, "subject": "Old", "status": "deleted" }
+        ]});
+        assert_eq!(
+            todo_progress(&flat),
+            Some(TodoProgress {
+                done: 1,
+                total: 2,
+                current: Some("Fix".into())
+            })
+        );
+        let tree = json!({ "tasks": [
+            { "id": 1, "subject": "Feature", "status": "in_progress" },
+            { "id": 2, "parentId": 1, "subject": "CLI", "status": "completed" },
+            { "id": 3, "parentId": 1, "subject": "UI", "status": "pending" }
+        ]});
+        assert_eq!(
+            todo_progress(&tree).map(|p| (p.done, p.total)),
+            Some((1, 2))
+        );
+        assert_eq!(todo_progress(&json!({ "tasks": [] })), None);
     }
 
     #[test]

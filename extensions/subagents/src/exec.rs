@@ -29,6 +29,14 @@ pub enum Sink<'a> {
     Files(&'a Path),
 }
 
+/// Removes the scoped variables of this process from a child's env, then sets the child's own.
+fn set_env(command: &mut Command, spec: &ChildSpec) {
+    for key in crate::command::SCOPED_ENV {
+        command.env_remove(key);
+    }
+    command.envs(spec.env.iter().map(|(k, v)| (k, v)));
+}
+
 /// The checks of one run.
 #[derive(Debug, Clone, Default)]
 pub struct Gates {
@@ -127,9 +135,9 @@ pub async fn execute(
 ) -> Status {
     runs.update(id, |run| run.model = spec.model.clone());
     let mut command = Command::new(&spec.program);
+    set_env(&mut command, spec);
     command
         .args(&spec.args)
-        .envs(spec.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&spec.cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -218,9 +226,9 @@ pub async fn execute_to_files(
         }
     };
     let mut command = Command::new(&spec.program);
+    set_env(&mut command, spec);
     command
         .args(&spec.args)
-        .envs(spec.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&spec.cwd)
         .stdin(Stdio::null())
         .stdout(stdout_file)
@@ -398,7 +406,38 @@ fn group_signal_command(signal: &str, pid: u32) -> std::process::Command {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::group_signal_command;
+    use super::{ChildSpec, Command, group_signal_command, set_env};
+
+    #[tokio::test]
+    async fn children_get_their_own_scope_and_none_of_this_process() {
+        let spec = ChildSpec {
+            program: "sh".into(),
+            args: vec![
+                "-c".into(),
+                "env | grep -E '^PI_(TODO|SUBAGENT)' | sort".into(),
+            ],
+            env: vec![("PI_SUBAGENT_RUN_ID".into(), "child".into())],
+            cwd: std::env::temp_dir(),
+            model: None,
+            thinking: None,
+        };
+        let mut command = Command::new(&spec.program);
+        // The parent's own scope, as an assigned delegating child has it.
+        for (key, value) in [
+            ("PI_TODO_TREE_SESSION", "s"),
+            ("PI_TODO_TREE_ROOTS", "4"),
+            ("PI_SUBAGENT_ALLOWED", "explore"),
+            ("PI_SUBAGENT_RUN_ID", "parent"),
+        ] {
+            command.env(key, value);
+        }
+        set_env(&mut command, &spec);
+        let output = command.args(&spec.args).output().await.unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "PI_SUBAGENT_RUN_ID=child\n"
+        );
+    }
 
     #[test]
     fn process_group_signals_terminate_option_parsing() {

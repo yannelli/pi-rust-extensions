@@ -31,6 +31,7 @@ pub struct Job {
     pub overrides: Overrides,
     pub cwd: PathBuf,
     pub todo: Option<pi_ext_todo_tree::Assignment>,
+    pub todo_id: Option<u64>,
     /// The handle the caller asked for.
     pub handle: Option<String>,
     pub notes: Vec<String>,
@@ -237,6 +238,7 @@ pub async fn prepare(
     run.workflow = job.workflow.clone();
     run.worktree = worktree.clone();
     run.soft_turns = job.soft_turns;
+    run.todo_id = job.todo.as_ref().and(job.todo_id);
     run.grace_turns = launch.grace_turns;
     run.notes = notes;
     let meta = run.meta();

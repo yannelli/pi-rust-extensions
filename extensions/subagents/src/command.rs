@@ -28,6 +28,23 @@ pub const MAX_CHILDREN_ENV: &str = "PI_SUBAGENT_MAX_CHILDREN";
 pub const HANDLE_ENV: &str = "PI_SUBAGENT_HANDLE";
 pub const CACHE_ENV: &str = "PI_CACHE_RETENTION";
 
+/// Variables a child must not inherit from this process: they describe this process's own run
+/// (its scope, its limits, its assignment), and each child gets its own values or none.
+pub const SCOPED_ENV: [&str; 12] = [
+    "PI_TODO_SCOPE",
+    "PI_TODO_TREE_SESSION",
+    "PI_TODO_TREE_ROOTS",
+    "PI_TODO_TREE_EPOCH",
+    messaging::RUN_ENV,
+    messaging::AGENT_ENV,
+    messaging::PARENT_ENV,
+    HANDLE_ENV,
+    DEPTH_ENV,
+    MAX_DEPTH_ENV,
+    ALLOWED_ENV,
+    MAX_CHILDREN_ENV,
+];
+
 /// What a child that may start its own subagents gets.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Delegation {
