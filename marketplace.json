@@ -284,7 +284,7 @@
       "name": "statusline",
       "displayName": "Status line",
       "description": "Custom footer with live thinking levels, Fast Mode, usage limits, and a /statusline editor. Supports command scripts and Claude Code, Cursor, and Codex layouts.",
-      "version": "0.5.35",
+      "version": "0.5.39",
       "args": [
         "statusline"
       ],
