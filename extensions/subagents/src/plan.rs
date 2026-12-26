@@ -206,25 +206,17 @@ pub(crate) async fn jobs_of(
             model: None,
             thinking: task.thinking.clone().filter(|t| !t.is_empty()),
         };
+        let choose = |name: &str, origin: ModelOrigin| {
+            resolve::choose_model(name, origin, &available, &config.model_scope, &scoped)
+                .map_err(|error| format!("Task {} ({}): {error}", jobs.len() + 1, agent.name))
+        };
         if let Some(wanted) = task.model.as_deref().filter(|m| !m.trim().is_empty()) {
-            let choice = resolve::choose_model(
-                wanted,
-                ModelOrigin::Call,
-                &available,
-                &config.model_scope,
-                &scoped,
-            )?;
+            let choice = choose(wanted, ModelOrigin::Call)?;
             overrides.model = choice.model;
             overrides.thinking = overrides.thinking.or(choice.thinking);
             notes.extend(choice.notes);
-        } else if let Some(pinned) = agent.model.clone() {
-            let choice = resolve::choose_model(
-                &pinned,
-                ModelOrigin::Profile,
-                &available,
-                &config.model_scope,
-                &scoped,
-            )?;
+        } else if let Some(pinned) = &agent.model {
+            let choice = choose(pinned, ModelOrigin::Profile)?;
             agent.model = choice.model;
             agent.thinking = agent.thinking.or(choice.thinking);
             notes.extend(choice.notes);

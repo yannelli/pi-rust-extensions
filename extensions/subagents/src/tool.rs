@@ -216,7 +216,7 @@ pub async fn execute(app: App, params: Params, ctx: ToolCtx) -> Result<ToolResul
     let config = app.config(&host);
     let id = params.id.as_deref();
     let result = match params.action.as_deref().unwrap_or("run") {
-        "list" => actions::list_agents(&app.agents(&host), &config),
+        "list" => actions::list_agents(&app, &host, &app.agents(&host), &config).await,
         "status" => actions::status(&app, id),
         "output" => actions::output(&app, id, params.offset, params.limit),
         "stop" => actions::stop(&app, id),

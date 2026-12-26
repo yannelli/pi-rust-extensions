@@ -88,13 +88,17 @@ pub async fn agents(app: App, args: String, ctx: CommandCtx) -> Result<()> {
         let config = app.config(&host);
         let text = match sub {
             "runs" => runs_text(&app),
-            "" | "list" => result_text(&actions::list_agents(&app.agents(&host), &config)),
+            "" | "list" => {
+                result_text(&actions::list_agents(&app, &host, &app.agents(&host), &config).await)
+            }
             name => match app
                 .agents(&host)
                 .into_iter()
                 .find(|a| a.name.eq_ignore_ascii_case(name))
             {
-                Some(agent) => result_text(&actions::list_agents(&[agent], &config)),
+                Some(agent) => {
+                    result_text(&actions::list_agents(&app, &host, &[agent], &config).await)
+                }
                 None => format!("No agent or command {name}.\n{USAGE}"),
             },
         };

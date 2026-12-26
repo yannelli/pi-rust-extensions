@@ -55,6 +55,7 @@ These are the fields of the `pi-subagents` result, so Paseo links each `subagent
 
 ### Reading, steering, and resuming
 
+- `list` flags unavailable pinned models and includes the reason in `details.agents[].modelError`. A model error names the task number and agent. No tasks start until all models resolve. Set `model` on the affected task to override its pin.
 - `output` returns the whole answer of a run, 20,000 characters at a time (`offset`, `limit`), with its structured value in `details.structured`. It also finds finished runs of earlier pi sessions from their run directories.
 - `steer` writes the message to the run's mailbox. The child reads it after its current tool call and gets it as steering (`<steering from="...">`), without a restart. A queued run reads it when it starts. A finished run answers "use action resume".
 - `resume` starts a new run that continues the finished run's session file with `task` or `message`. Omitting both sends `Continue.` Conflicting values are rejected. It keeps the agent, the model, the working directory or worktree, and the handle. Only the agent that started a run can resume it.
