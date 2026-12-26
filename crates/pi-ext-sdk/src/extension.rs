@@ -190,6 +190,21 @@ impl Extension {
         self
     }
 
+    /// Sets the command usages and settings documents of `--describe`: the JSON of a
+    /// [`crate::describe::Description`], usually `include_str!("../describe.json")`, which a test keeps in step
+    /// with the builders ([`crate::describe::assert_current`]). Only `--describe` parses it, so
+    /// a normal start does no work and holds one pointer.
+    pub fn description(mut self, json: &'static str) -> Self {
+        self.registry.description = Some(json);
+        self
+    }
+
+    /// The `--describe` document. A dispatcher supplies the description with
+    /// [`crate::describe::provide`], or the extension sets its own with [`Extension::description`].
+    pub fn describe(&self) -> Value {
+        crate::describe::document(self)
+    }
+
     /// Adds a keyboard shortcut such as `ctrl+shift+t`.
     pub fn shortcut<F, Fut>(mut self, key: &str, description: &str, run: F) -> Self
     where
@@ -335,8 +350,17 @@ impl Extension {
         self
     }
 
-    /// Serves the protocol on stdin and stdout. Nonzero exit on a protocol failure.
+    /// Serves the protocol on stdin and stdout. Nonzero exit on a protocol failure. With
+    /// `--describe` among the arguments, prints the describe document instead.
     pub fn run(self) -> ExitCode {
+        if crate::describe::requested() {
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            return match writeln!(out, "{}", self.describe()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            };
+        }
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()

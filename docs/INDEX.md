@@ -1,10 +1,11 @@
 # Docs index
 
-Created 2026-10-29. Last updated 2026-12-24.
+Created 2026-10-29. Last updated 2026-12-26.
 
 | Doc | Read when |
 | --- | --- |
 | [Todo Tree](../extensions/todo-tree/README.md) | You change task scopes, the Paseo board format, note delivery or the optional replacement for `todo`. |
+| [describe.md](describe.md) | You add or change an extension's settings or command arguments, or change what `--describe` prints. Hosts such as Paseo draw settings forms and command menus from it. |
 | [benchmarks.md](benchmarks.md) | You change event subscriptions, the SDK protocol loop or anything that runs on every turn, or you compare builds with pi-agent-bench. |
 | [release.md](release.md) | You make a release, change the release workflow, change `marketplace.json`, or verify release assets |
 | [pi-rust 0.9.2 native extension protocol](https://github.com/yannelli/pi-rust/blob/v0.9.2/docs/extensions/native-protocol.md) | You change how deferred manages active tools. See tool registration and `tools.setActive` in protocol version 1. |

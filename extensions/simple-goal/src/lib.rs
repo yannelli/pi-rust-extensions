@@ -2,6 +2,8 @@
 
 mod actions;
 mod config;
+#[cfg(test)]
+mod describe;
 mod evaluator;
 mod settle;
 mod state;

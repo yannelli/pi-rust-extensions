@@ -1,0 +1,181 @@
+{
+  "usages": [
+    [
+      "permissions",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Show sources and rules"
+          },
+          {
+            "name": "test",
+            "description": "Show the decision for a sample call",
+            "args": [
+              {
+                "name": "sample",
+                "description": "A bash command or Tool(argument), such as Read(./.env)",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "panel": true,
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "permissions.json",
+      "description": "The project file applies in a trusted project. Each tool call reads both files again.",
+      "location": {
+        "kind": "file",
+        "path": "ext/permissions.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "properties": {
+              "claude-managed": {
+                "type": "boolean",
+                "description": "Claude Code managed settings.",
+                "default": true
+              },
+              "claude-user": {
+                "type": "boolean",
+                "description": "~/.claude/settings.json.",
+                "default": true
+              },
+              "claude-project": {
+                "type": "boolean",
+                "description": ".claude/settings.json of the project.",
+                "default": true
+              },
+              "claude-local": {
+                "type": "boolean",
+                "description": ".claude/settings.local.json of the project.",
+                "default": true
+              },
+              "codex-managed": {
+                "type": "boolean",
+                "description": "Codex requirements.toml and managed_config.toml.",
+                "default": true
+              },
+              "codex-system": {
+                "type": "boolean",
+                "description": "Codex system rules files.",
+                "default": true
+              },
+              "codex-user": {
+                "type": "boolean",
+                "description": "~/.codex/rules/*.rules.",
+                "default": true
+              },
+              "codex-project": {
+                "type": "boolean",
+                "description": ".codex/rules/*.rules up to the git root.",
+                "default": true
+              },
+              "pi": {
+                "type": "boolean",
+                "description": "The allow, ask, and deny lists of both pi files.",
+                "default": true
+              }
+            },
+            "title": "Sources",
+            "description": "Source keys to false to turn them off; the project file wins per key."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "global",
+              "project"
+            ],
+            "title": "Scope for new rules",
+            "description": "The pi file that new rules and source changes go to.",
+            "default": "global"
+          },
+          "defaultMode": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "pi",
+              "default",
+              "manual",
+              "auto",
+              "acceptEdits",
+              "plan",
+              "dontAsk",
+              "bypassPermissions"
+            ],
+            "x-enumDescriptions": [
+              "Use the Claude Code defaultMode",
+              "No mode; pi decides calls no rule matches",
+              "Ask before edits, writes, and risky commands",
+              "Same as default",
+              "Same as default; pi has no classifier",
+              "Also run edits inside the working directories",
+              "Deny edits and writes",
+              "Deny every call that would ask",
+              "Leave unmatched calls to pi"
+            ],
+            "title": "Mode",
+            "description": "The mode for calls no rule decides; Claude managed settings still win.",
+            "default": "claude"
+          },
+          "allow": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "examples": [
+                "Bash(npm test *)"
+              ]
+            },
+            "title": "Allow rules",
+            "description": "Claude rule syntax; a /path pattern anchors at the cwd.",
+            "default": []
+          },
+          "ask": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "examples": [
+                "Bash(git push *)"
+              ]
+            },
+            "title": "Ask rules",
+            "description": "Claude rule syntax.",
+            "default": []
+          },
+          "deny": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "examples": [
+                "Read(./.env)"
+              ]
+            },
+            "title": "Deny rules",
+            "description": "Claude rule syntax.",
+            "default": []
+          }
+        }
+      }
+    }
+  ]
+}

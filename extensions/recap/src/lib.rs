@@ -5,6 +5,8 @@
 
 mod app;
 mod config;
+#[cfg(test)]
+mod describe;
 mod episode;
 mod recap;
 mod render;

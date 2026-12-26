@@ -1,0 +1,91 @@
+{
+  "usages": [
+    [
+      "todos",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Show the todos as text"
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "todo.json",
+      "description": "The project file wins per key, and guidance per field.",
+      "location": {
+        "kind": "file",
+        "path": "ext/todo.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "maxWidgetLines": {
+            "type": "integer",
+            "minimum": 3,
+            "title": "Widget lines",
+            "description": "Widget rows for the heading, goal, and todos.",
+            "default": 12
+          },
+          "collapseKey": {
+            "type": "string",
+            "title": "Collapse shortcut",
+            "description": "A pi key id such as ctrl+shift+t, or off. Applies after /reload.",
+            "default": "ctrl+shift+t"
+          },
+          "defaultVisibility": {
+            "type": "string",
+            "enum": [
+              "all",
+              "main-only",
+              "collapsed"
+            ],
+            "x-enumDescriptions": [
+              "Show the scope's todos in the widget",
+              "Hide the scope from the widget",
+              "Show one summary line"
+            ],
+            "title": "Scope visibility",
+            "description": "Visibility of subagent scopes without their own setting.",
+            "default": "collapsed"
+          },
+          "guidance": {
+            "type": "object",
+            "properties": {
+              "promptSnippet": {
+                "type": "string",
+                "title": "Prompt snippet",
+                "description": "One line for the tool list; empty keeps the default.",
+                "default": "Track multi-step work"
+              },
+              "promptGuidelines": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-multiline": true
+                },
+                "title": "Prompt guidelines",
+                "description": "Guidelines for the tool; an empty list keeps the defaults.",
+                "default": [
+                  "Capture new requirements in todo. Advance pending → in_progress before work → completed immediately when done; deleted is a tombstone. Keep exactly one in_progress, with activeForm. Leave partial, failing, or blocked work in_progress and add a blocker task.",
+                  "Updates need a mutable field. Dependencies must be acyclic; create prerequisites before dependents. Use phases to group larger plans."
+                ]
+              }
+            },
+            "title": "Tool guidance",
+            "description": "Replaces the todo tool's prompt text. Applies after /reload."
+          }
+        }
+      }
+    }
+  ]
+}

@@ -17,6 +17,8 @@ pub mod cli;
 pub mod complete;
 mod components;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod env;
 pub mod fields;
 pub mod frontmatter;

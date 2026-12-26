@@ -1,0 +1,97 @@
+{
+  "usages": [],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "compact-tui.json",
+      "description": "A value of the wrong type makes the extension ignore the whole file.",
+      "location": {
+        "kind": "file",
+        "path": "ext/compact-tui.json"
+      },
+      "scopes": [
+        "global"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "tools": {
+            "type": "boolean",
+            "title": "Tool rows",
+            "description": "Compact one-line rows for the built-in tools.",
+            "default": true
+          },
+          "working": {
+            "type": "boolean",
+            "title": "Working indicator",
+            "description": "The working indicator names the current step.",
+            "default": true
+          },
+          "title": {
+            "type": "boolean",
+            "title": "Busy title",
+            "description": "The terminal title starts with ● while the agent works.",
+            "default": true
+          },
+          "summary": {
+            "type": "boolean",
+            "title": "Run summary",
+            "description": "A line above the editor sums up each run of 1 second or more.",
+            "default": true
+          },
+          "motion": {
+            "type": "boolean",
+            "title": "Motion",
+            "description": "Spinners and the moving band; PI_REDUCED_MOTION=1 also turns them off.",
+            "default": true
+          },
+          "markers": {
+            "type": "boolean",
+            "title": "Message markers",
+            "description": "› before user messages and ● before assistant messages.",
+            "default": true
+          },
+          "thinking": {
+            "type": "boolean",
+            "title": "Fold thinking",
+            "description": "Finished thinking blocks fold to one line.",
+            "default": true
+          },
+          "editor": {
+            "type": "boolean",
+            "title": "Editor styling",
+            "description": "Rounded editor corners, the border color, and the prompt layout.",
+            "default": true
+          },
+          "borderColor": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Border color",
+            "description": "thinking follows the thinking level; else a theme color token or #rrggbb.",
+            "default": "thinking",
+            "examples": [
+              "accent",
+              "borderMuted",
+              "#12abef"
+            ]
+          },
+          "promptLayout": {
+            "type": "string",
+            "enum": [
+              "frame",
+              "caret",
+              "harbor"
+            ],
+            "x-enumDescriptions": [
+              "Rounded corners with side bars",
+              "A rounded box with a › gutter",
+              "The caret box with a plain border and scroll position"
+            ],
+            "title": "Prompt layout",
+            "default": "frame"
+          }
+        }
+      }
+    }
+  ]
+}

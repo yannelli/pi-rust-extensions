@@ -1,0 +1,124 @@
+{
+  "usages": [
+    [
+      "context-include:status",
+      {}
+    ]
+  ],
+  "settings": [
+    {
+      "id": "file",
+      "title": "context-include.json",
+      "description": "The project file wins in a trusted project, else the setting, else the global file. deniedRoots of the global file always apply.",
+      "location": {
+        "kind": "file",
+        "path": "ext/context-include.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "maxDepth": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Max depth",
+            "description": "How deep @ references nest; context files are depth 0.",
+            "default": 10
+          },
+          "maxBytes": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Max bytes",
+            "description": "Total UTF-8 bytes of included files.",
+            "default": 500000
+          },
+          "allowedRoots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-suggest": "path",
+              "examples": [
+                "~/docs"
+              ]
+            },
+            "title": "Allowed roots",
+            "description": "Replaces the default roots (agentDir/includes and each context file's directory); [] blocks all includes."
+          },
+          "deniedRoots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-suggest": "path",
+              "examples": [
+                "~/.ssh"
+              ]
+            },
+            "title": "Denied roots",
+            "description": "Roots that are always blocked.",
+            "default": []
+          }
+        }
+      }
+    },
+    {
+      "id": "setting",
+      "title": "contextInclude setting",
+      "description": "Used when no project file applies. Its deniedRoots always apply.",
+      "location": {
+        "kind": "setting",
+        "key": "contextInclude"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "maxDepth": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Max depth",
+            "description": "How deep @ references nest; context files are depth 0.",
+            "default": 10
+          },
+          "maxBytes": {
+            "type": "number",
+            "minimum": 0,
+            "title": "Max bytes",
+            "description": "Total UTF-8 bytes of included files.",
+            "default": 500000
+          },
+          "allowedRoots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-suggest": "path",
+              "examples": [
+                "~/docs"
+              ]
+            },
+            "title": "Allowed roots",
+            "description": "Replaces the default roots (agentDir/includes and each context file's directory); [] blocks all includes."
+          },
+          "deniedRoots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "x-suggest": "path",
+              "examples": [
+                "~/.ssh"
+              ]
+            },
+            "title": "Denied roots",
+            "description": "Roots that are always blocked.",
+            "default": []
+          }
+        }
+      }
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 //! prompts to the local model and the others to a remote model; busy machines skip the classifier.
 
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod route;
 pub mod setup;
 

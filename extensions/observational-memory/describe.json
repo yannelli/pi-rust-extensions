@@ -1,0 +1,339 @@
+{
+  "usages": [
+    [
+      "om:status",
+      {}
+    ],
+    [
+      "om:view",
+      {
+        "subcommands": [
+          {
+            "name": "visible",
+            "description": "The memory in the last compaction"
+          },
+          {
+            "name": "full",
+            "description": "All recorded memory"
+          }
+        ]
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "file",
+      "title": "observational-memory.json",
+      "description": "The global file is the lowest source and the project file the highest. The project file applies only in a trusted project.",
+      "location": {
+        "kind": "file",
+        "path": "ext/observational-memory.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "observeAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Observe after tokens",
+            "description": "Session growth that starts the observer.",
+            "default": 10000
+          },
+          "reflectAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Reflect after tokens",
+            "description": "Session growth that starts the reflector.",
+            "default": 20000
+          },
+          "observerChunkMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Observer chunk tokens",
+            "description": "Most estimated tokens per observer chunk; without it, a fifth of the model context window.",
+            "examples": [
+              60000
+            ]
+          },
+          "compactAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Compact after tokens",
+            "description": "Estimated source tokens since the last compaction that start one.",
+            "default": 81000
+          },
+          "compactAfterTokensMode": {
+            "type": "string",
+            "enum": [
+              "calibrated",
+              "ratio"
+            ],
+            "x-enumDescriptions": [
+              "Uses compactAfterTokens",
+              "Uses the context window times compactAfterTokensRatio"
+            ],
+            "title": "Compaction threshold mode",
+            "description": "How the compaction threshold is chosen.",
+            "default": "calibrated"
+          },
+          "compactAfterTokensRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "title": "Compaction ratio",
+            "description": "Context window share for ratio mode, more than 0 and less than 1.",
+            "default": 0.68
+          },
+          "observationsPoolMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Pool max tokens",
+            "description": "Observation size in a compaction that folds all memory.",
+            "default": 20000
+          },
+          "observationsPoolTargetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Pool target tokens",
+            "description": "Active pool target for the dropper; half the maximum unless it is less than it.",
+            "default": 10000
+          },
+          "agentMaxTurns": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Agent max turns",
+            "description": "Accepted for compatibility; each worker makes one completion.",
+            "default": 16,
+            "deprecated": true
+          },
+          "agentMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Agent max tokens",
+            "description": "Most output tokens per worker completion, limited by the model.",
+            "default": 32000
+          },
+          "model": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "anthropic"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "claude-haiku-5-5"
+                ]
+              },
+              "thinking": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "x-suggest": "thinking",
+                "description": "Sent only to a reasoning model.",
+                "default": "low"
+              }
+            },
+            "title": "Worker model",
+            "description": "The model the memory workers call; the session model without it.",
+            "required": [
+              "provider",
+              "id"
+            ]
+          },
+          "showWorkerNotifications": {
+            "type": "boolean",
+            "title": "Worker notifications",
+            "description": "Shows worker progress; errors always show.",
+            "default": true
+          },
+          "passive": {
+            "type": "boolean",
+            "title": "Passive",
+            "description": "Stops the workers and automatic compaction; PI_OBSERVATIONAL_MEMORY_PASSIVE overrides it.",
+            "default": false
+          },
+          "debugLog": {
+            "type": "boolean",
+            "title": "Debug log",
+            "description": "Writes an NDJSON debug log under ext/observational-memory/debug.",
+            "default": false
+          }
+        }
+      }
+    },
+    {
+      "id": "setting",
+      "title": "observational-memory setting",
+      "description": "The observational-memory key of settings.json, above the global file and below the project file.",
+      "location": {
+        "kind": "setting",
+        "key": "observational-memory"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "observeAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Observe after tokens",
+            "description": "Session growth that starts the observer.",
+            "default": 10000
+          },
+          "reflectAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Reflect after tokens",
+            "description": "Session growth that starts the reflector.",
+            "default": 20000
+          },
+          "observerChunkMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Observer chunk tokens",
+            "description": "Most estimated tokens per observer chunk; without it, a fifth of the model context window.",
+            "examples": [
+              60000
+            ]
+          },
+          "compactAfterTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Compact after tokens",
+            "description": "Estimated source tokens since the last compaction that start one.",
+            "default": 81000
+          },
+          "compactAfterTokensMode": {
+            "type": "string",
+            "enum": [
+              "calibrated",
+              "ratio"
+            ],
+            "x-enumDescriptions": [
+              "Uses compactAfterTokens",
+              "Uses the context window times compactAfterTokensRatio"
+            ],
+            "title": "Compaction threshold mode",
+            "description": "How the compaction threshold is chosen.",
+            "default": "calibrated"
+          },
+          "compactAfterTokensRatio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "title": "Compaction ratio",
+            "description": "Context window share for ratio mode, more than 0 and less than 1.",
+            "default": 0.68
+          },
+          "observationsPoolMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Pool max tokens",
+            "description": "Observation size in a compaction that folds all memory.",
+            "default": 20000
+          },
+          "observationsPoolTargetTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Pool target tokens",
+            "description": "Active pool target for the dropper; half the maximum unless it is less than it.",
+            "default": 10000
+          },
+          "agentMaxTurns": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Agent max turns",
+            "description": "Accepted for compatibility; each worker makes one completion.",
+            "default": 16,
+            "deprecated": true
+          },
+          "agentMaxTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Agent max tokens",
+            "description": "Most output tokens per worker completion, limited by the model.",
+            "default": 32000
+          },
+          "model": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "anthropic"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "examples": [
+                  "claude-haiku-5-5"
+                ]
+              },
+              "thinking": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ],
+                "x-suggest": "thinking",
+                "description": "Sent only to a reasoning model.",
+                "default": "low"
+              }
+            },
+            "title": "Worker model",
+            "description": "The model the memory workers call; the session model without it.",
+            "required": [
+              "provider",
+              "id"
+            ]
+          },
+          "showWorkerNotifications": {
+            "type": "boolean",
+            "title": "Worker notifications",
+            "description": "Shows worker progress; errors always show.",
+            "default": true
+          },
+          "passive": {
+            "type": "boolean",
+            "title": "Passive",
+            "description": "Stops the workers and automatic compaction; PI_OBSERVATIONAL_MEMORY_PASSIVE overrides it.",
+            "default": false
+          },
+          "debugLog": {
+            "type": "boolean",
+            "title": "Debug log",
+            "description": "Writes an NDJSON debug log under ext/observational-memory/debug.",
+            "default": false
+          }
+        }
+      }
+    }
+  ]
+}

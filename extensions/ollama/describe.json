@@ -1,0 +1,104 @@
+{
+  "usages": [
+    [
+      "ollama",
+      {
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "Open the model panel",
+            "panel": true
+          },
+          {
+            "name": "refresh",
+            "description": "Discover the models and register them"
+          },
+          {
+            "name": "pull",
+            "description": "Download a model",
+            "args": [
+              {
+                "name": "model",
+                "description": "An Ollama model name such as llama3.2",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "delete",
+            "description": "Delete a model",
+            "args": [
+              {
+                "name": "model",
+                "description": "An Ollama model name such as llama3.2",
+                "type": "string",
+                "required": true
+              }
+            ],
+            "changes": true
+          },
+          {
+            "name": "show",
+            "description": "Show a model's details",
+            "args": [
+              {
+                "name": "model",
+                "description": "An Ollama model name such as llama3.2",
+                "type": "string",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "host",
+            "description": "Show the host, or set the global host",
+            "args": [
+              {
+                "name": "url",
+                "description": "Write this host to the global file",
+                "type": "string",
+                "required": false
+              }
+            ],
+            "changes": true
+          }
+        ],
+        "panel": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "description": "A trusted project's host wins over the global one. /ollama host writes the global file.",
+      "location": {
+        "kind": "file",
+        "path": "ext/ollama.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": ".*\\S.*",
+            "title": "Ollama host",
+            "description": "host, host:port, :port, or a URL; OLLAMA_HOST or 127.0.0.1:11434 without it.",
+            "examples": [
+              "http://127.0.0.1:11434",
+              "box:11434"
+            ]
+          }
+        }
+      },
+      "reload": "/ollama refresh"
+    }
+  ]
+}

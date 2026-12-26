@@ -2,6 +2,8 @@
 //! behind a gutter, a working indicator that names what the agent does, a busy title, and a
 //! summary of each run. The footer stays with pi or a status line extension.
 
+#[cfg(test)]
+mod describe;
 pub mod diff;
 pub mod paint;
 pub mod rows;

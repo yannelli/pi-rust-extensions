@@ -8,6 +8,8 @@ pub mod commands;
 pub mod compact;
 pub mod config;
 pub mod cut;
+#[cfg(test)]
+mod describe;
 pub mod doctor;
 pub mod hooks;
 pub mod llm;

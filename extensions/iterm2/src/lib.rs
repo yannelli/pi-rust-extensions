@@ -2,6 +2,8 @@
 //! variables, attention on long runs, and the cwd. `/terminal-setup` turns it on, and `/iterm2`
 //! picks the tab color theme, the color of each state, and the features.
 
+#[cfg(test)]
+mod describe;
 pub mod features;
 pub mod panel;
 pub mod reporter;

@@ -4,6 +4,8 @@ mod clock;
 mod command;
 mod config;
 mod cron;
+#[cfg(test)]
+mod describe;
 mod runtime;
 mod state;
 mod tools;

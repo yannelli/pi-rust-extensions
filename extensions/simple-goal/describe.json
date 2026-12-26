@@ -1,0 +1,120 @@
+{
+  "usages": [
+    [
+      "simple-goal",
+      {
+        "args": [
+          {
+            "name": "objective",
+            "description": "Set the goal and start work; without it, show the status",
+            "type": "text",
+            "required": false
+          }
+        ],
+        "subcommands": [
+          {
+            "name": "clear",
+            "description": "Clear the goal"
+          },
+          {
+            "name": "resume",
+            "description": "Resume a paused goal and start a turn",
+            "agent": true
+          }
+        ],
+        "agent": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "settings",
+      "title": "Settings",
+      "description": "Project keys win. model, thinking, systemPrompt, and judge apply from the project file only in a trusted project.",
+      "location": {
+        "kind": "file",
+        "path": "ext/simple-goal.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Evaluator model",
+            "description": "Model of the LLM judge as provider/id; the session model without it.",
+            "x-suggest": "model",
+            "examples": [
+              "anthropic/claude-haiku-4-5"
+            ]
+          },
+          "thinking": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Evaluator thinking",
+            "description": "Reasoning level of the LLM judge call.",
+            "x-suggest": "thinking",
+            "examples": [
+              "low"
+            ]
+          },
+          "systemPrompt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Evaluator system prompt",
+            "description": "Replaces the built-in system prompt of the LLM judge.",
+            "x-multiline": true,
+            "examples": [
+              "You judge whether a coding task is done."
+            ]
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Evaluator instructions",
+            "description": "Text added to the LLM judge prompt.",
+            "x-multiline": true,
+            "examples": [
+              "Done means cargo test passes."
+            ]
+          },
+          "maxRounds": {
+            "type": "integer",
+            "minimum": 1,
+            "title": "Max rounds",
+            "description": "Continuations before the goal pauses.",
+            "default": 8
+          },
+          "judge": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "typesafe",
+              "llm"
+            ],
+            "x-enumDescriptions": [
+              "TypeSafe when enabled, else the LLM",
+              "TypeSafe only; a failure pauses the goal",
+              "The LLM only"
+            ],
+            "title": "Judge",
+            "description": "Who decides whether the objective is met.",
+            "default": "auto"
+          },
+          "typesafeThreshold": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "title": "TypeSafe threshold",
+            "description": "Probability of done at which a TypeSafe answer counts as done.",
+            "default": 0.7
+          }
+        }
+      }
+    }
+  ]
+}

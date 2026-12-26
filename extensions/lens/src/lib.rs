@@ -1,4 +1,6 @@
 mod config;
+#[cfg(test)]
+mod describe;
 mod detection;
 mod diagnostics;
 mod events;

@@ -7,6 +7,8 @@ mod command;
 mod complete;
 mod context;
 mod contracts;
+#[cfg(test)]
+mod describe;
 mod draft;
 mod events;
 mod export;

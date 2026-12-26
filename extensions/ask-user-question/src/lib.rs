@@ -3,6 +3,8 @@
 mod answer;
 pub mod channel;
 pub mod config;
+#[cfg(test)]
+mod describe;
 pub mod external;
 pub mod fallback;
 pub mod guidance;

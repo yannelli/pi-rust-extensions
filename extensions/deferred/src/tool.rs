@@ -151,5 +151,6 @@ async fn activate(state: &Shared, ctx: &ToolCtx, tools: &[String]) -> Result<()>
     {
         pi_ext_sdk::warn!("appendEntry {LOAD_ENTRY} failed: {}", err.message());
     }
+    crate::live::write(host, state);
     Ok(())
 }

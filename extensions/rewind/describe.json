@@ -1,0 +1,267 @@
+{
+  "usages": [
+    [
+      "rewind",
+      {
+        "panel": true,
+        "changes": true
+      }
+    ]
+  ],
+  "settings": [
+    {
+      "id": "setting",
+      "title": "ayu setting",
+      "description": "The ayu key of settings.json; the files apply after it. In an untrusted project, the project copy cannot set restoreOnResume, restoreOnFork, restoreOnClone, or restoreOnTree always.",
+      "location": {
+        "kind": "setting",
+        "key": "ayu"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rewind": {
+            "type": "object",
+            "properties": {
+              "restoreOnTree": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "never",
+                  "always"
+                ],
+                "x-enumDescriptions": [
+                  "Ask before syncing files",
+                  "Keep the files",
+                  "Sync files without asking"
+                ],
+                "title": "Restore on /tree",
+                "description": "Whether /tree navigation restores the files of the target turn.",
+                "default": "ask"
+              }
+            },
+            "title": "Rewind"
+          },
+          "checkpoint": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Enabled",
+                "description": "false turns off checkpoints and restores.",
+                "default": true
+              },
+              "autoCheckpoint": {
+                "type": "boolean",
+                "title": "Per-turn checkpoints",
+                "description": "false turns off per-turn checkpoints.",
+                "default": true
+              },
+              "restoreOnResume": {
+                "type": "boolean",
+                "title": "Restore on resume",
+                "description": "Restore files when a session is resumed.",
+                "default": false
+              },
+              "restoreOnFork": {
+                "type": "boolean",
+                "title": "Restore on fork",
+                "description": "Restore files on /fork.",
+                "default": false
+              },
+              "restoreOnClone": {
+                "type": "boolean",
+                "title": "Restore on clone",
+                "description": "Restore files when a session is cloned.",
+                "default": false
+              },
+              "exclude": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": "Exclude",
+                "description": "More gitignore patterns to leave out, after the built-in list.",
+                "examples": [
+                  [
+                    "secrets/"
+                  ]
+                ]
+              },
+              "include": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": "Include",
+                "description": "Gitignore patterns to keep even when excluded.",
+                "examples": [
+                  [
+                    "dist/keep.js"
+                  ]
+                ]
+              },
+              "maxFileMB": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Max file MB",
+                "description": "Skip files larger than this; 0 or absent keeps every size.",
+                "examples": [
+                  5
+                ]
+              },
+              "stageBudgetSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Snapshot wait",
+                "description": "How long a turn waits for its pre-turn snapshot; 0 uses the default.",
+                "default": 10
+              },
+              "gitTimeoutSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Git timeout",
+                "description": "How long git may take to store one batch of files; 0 uses the default.",
+                "default": 120
+              }
+            },
+            "title": "Checkpoints"
+          }
+        }
+      }
+    },
+    {
+      "id": "file",
+      "title": "rewind.json",
+      "description": "Applies after the ayu setting, per key. In an untrusted project, the project copy cannot set restoreOnResume, restoreOnFork, restoreOnClone, or restoreOnTree always.",
+      "location": {
+        "kind": "file",
+        "path": "ext/rewind.json"
+      },
+      "scopes": [
+        "global",
+        "project"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rewind": {
+            "type": "object",
+            "properties": {
+              "restoreOnTree": {
+                "type": "string",
+                "enum": [
+                  "ask",
+                  "never",
+                  "always"
+                ],
+                "x-enumDescriptions": [
+                  "Ask before syncing files",
+                  "Keep the files",
+                  "Sync files without asking"
+                ],
+                "title": "Restore on /tree",
+                "description": "Whether /tree navigation restores the files of the target turn.",
+                "default": "ask"
+              }
+            },
+            "title": "Rewind"
+          },
+          "checkpoint": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "title": "Enabled",
+                "description": "false turns off checkpoints and restores.",
+                "default": true
+              },
+              "autoCheckpoint": {
+                "type": "boolean",
+                "title": "Per-turn checkpoints",
+                "description": "false turns off per-turn checkpoints.",
+                "default": true
+              },
+              "restoreOnResume": {
+                "type": "boolean",
+                "title": "Restore on resume",
+                "description": "Restore files when a session is resumed.",
+                "default": false
+              },
+              "restoreOnFork": {
+                "type": "boolean",
+                "title": "Restore on fork",
+                "description": "Restore files on /fork.",
+                "default": false
+              },
+              "restoreOnClone": {
+                "type": "boolean",
+                "title": "Restore on clone",
+                "description": "Restore files when a session is cloned.",
+                "default": false
+              },
+              "exclude": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": "Exclude",
+                "description": "More gitignore patterns to leave out, after the built-in list.",
+                "examples": [
+                  [
+                    "secrets/"
+                  ]
+                ]
+              },
+              "include": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": "Include",
+                "description": "Gitignore patterns to keep even when excluded.",
+                "examples": [
+                  [
+                    "dist/keep.js"
+                  ]
+                ]
+              },
+              "maxFileMB": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Max file MB",
+                "description": "Skip files larger than this; 0 or absent keeps every size.",
+                "examples": [
+                  5
+                ]
+              },
+              "stageBudgetSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Snapshot wait",
+                "description": "How long a turn waits for its pre-turn snapshot; 0 uses the default.",
+                "default": 10
+              },
+              "gitTimeoutSeconds": {
+                "type": "number",
+                "minimum": 0,
+                "title": "Git timeout",
+                "description": "How long git may take to store one batch of files; 0 uses the default.",
+                "default": 120
+              }
+            },
+            "title": "Checkpoints"
+          }
+        }
+      }
+    }
+  ]
+}
