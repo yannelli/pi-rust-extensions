@@ -432,8 +432,8 @@ pub fn call_details(runs: &[Run], mode: &str) -> Value {
 
 /// Adds the batch fields of the edxeth/pi-subagents result, `status: "batch"` and `children`,
 /// when every run wrote its session file. Paseo then shows each child and its session. Only
-/// for finished foreground calls: for a background batch Paseo waits for `subagent_result`
-/// messages, which this extension does not send.
+/// for finished foreground calls; a background batch returns `status: "started"` instead and
+/// settles each child with a `subagent_result` message.
 pub fn add_batch_fields(details: &mut Value, runs: &[Run]) {
     if !runs.iter().all(|r| r.session_file.is_file()) {
         return;
