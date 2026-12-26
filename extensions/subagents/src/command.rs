@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::agent::{AgentDef, Extensions, PromptMode};
 use crate::messaging;
+use crate::workflow;
 
 /// The parent session's model (`provider/id`) and thinking level.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -89,6 +90,10 @@ pub struct ChildInput<'a> {
     /// `short` or `long`; `None` inherits the parent's environment.
     pub cache_retention: Option<&'a str>,
     pub delegation: Option<&'a Delegation>,
+    /// The child's depth (the parent's plus one) and the root session's max depth. Every child
+    /// gets both, so a child that cannot delegate still counts toward the limit.
+    pub depth: u32,
+    pub max_depth: u32,
     /// Memory, skills, and other text added to the system prompt after the agent's prompt.
     pub extra_prompt: Option<&'a str>,
 }
@@ -132,6 +137,12 @@ fn tool_args(input: &ChildInput<'_>, args: &mut Vec<String>) {
     let delegates = input.todo.is_some() || input.delegation.is_some();
     if !delegates && !denied.contains(&"subagent") {
         denied.insert(0, "subagent");
+    }
+    // A workflow starts agent runs too, so an agent that may not start subagents gets neither.
+    if let Some(at) = denied.iter().position(|t| *t == "subagent")
+        && !denied.contains(&workflow::TOOL)
+    {
+        denied.insert(at + 1, workflow::TOOL);
     }
     match &agent.tools {
         Some(tools) => {
@@ -230,10 +241,9 @@ pub fn build(input: ChildInput<'_>) -> ChildSpec {
     if let Some(level) = input.cache_retention {
         env.push((CACHE_ENV.into(), level.to_owned()));
     }
-    let depth = input.delegation.map_or(1, |d| d.depth);
-    env.push((DEPTH_ENV.into(), depth.to_string()));
+    env.push((DEPTH_ENV.into(), input.depth.to_string()));
+    env.push((MAX_DEPTH_ENV.into(), input.max_depth.to_string()));
     if let Some(d) = input.delegation {
-        env.push((MAX_DEPTH_ENV.into(), d.max_depth.to_string()));
         env.push((ALLOWED_ENV.into(), d.allowed.join(",")));
         env.push((MAX_CHILDREN_ENV.into(), d.max_children.to_string()));
     }

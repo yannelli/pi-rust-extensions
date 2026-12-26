@@ -224,6 +224,8 @@ pub async fn prepare(
         schema_file: schema_file.as_deref(),
         cache_retention: cache.as_deref(),
         delegation: delegation.as_ref(),
+        depth: launch.nesting.depth + 1,
+        max_depth: launch.max_depth,
         extra_prompt: Some(&extra),
     });
     let mut run = Run::new(&id, &job.agent.name, &job.task, background);
