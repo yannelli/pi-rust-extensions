@@ -241,6 +241,30 @@ dir="$(fresh)"
 mkdir "$dir/nested"
 expect_fail "unlisted directory" "unlisted file: nested" --public-key "$public_key" "$tag" "$dir"
 
+dir="$(fresh)"
+rm "$dir/index.json"
+expect_fail "missing index" "missing index.json" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+printf 'unsigned\n' > "$dir/pi-rust-ext x86_64-unknown-linux-musl.tar.gz"
+expect_fail "unlisted file with a space" "unlisted file: pi-rust-ext x86_64-unknown-linux-musl.tar.gz" \
+  --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+mv "$dir/$external" "$work/outside-copy"
+ln -s "$work/outside-copy" "$dir/$external"
+expect_fail "symlinked archive" "not a regular file: $external" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+mv "$dir/index.json" "$work/index-copy.json"
+ln -s "$work/index-copy.json" "$dir/index.json"
+expect_fail "symlinked index" "not a regular file: index.json" --public-key "$public_key" "$tag" "$dir"
+
+dir="$work/release with space"
+mkdir "$dir"
+cp "$release"/* "$dir"
+expect_pass "release directory with a space" --public-key "$public_key" "$tag" "$dir"
+
 if [ "$failures" -ne 0 ]; then
   echo "test-verify-release: $failures case(s) failed" >&2
   exit 1
