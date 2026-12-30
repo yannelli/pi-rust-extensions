@@ -10,6 +10,11 @@ use crate::origins::add_origins;
 const AUTHOR_KEYS: [&str; 2] = ["name", "handle"];
 const MAX_NAME_CHARS: usize = 64;
 const MAX_URL_CHARS: usize = 200;
+/// Repository URL prefixes and the path from a repository to one of its commits.
+const COMMIT_PATHS: [(&str, &str); 2] = [
+    ("https://github.com/", "tree"),
+    ("https://gitlab.com/", "-/tree"),
+];
 
 /// Adds `author`, `website`, `sourceUrl`, and the origins to `extension`. `author` wrote this code, so
 /// for a port it is the porter. An extension of this repository without an author gets
@@ -61,14 +66,22 @@ pub fn checked_author(author: &Value, context: &str) -> Result<Value, String> {
     Ok(author.clone())
 }
 
-/// The code of the released version: the pinned commit, or the directory at the release tag.
+/// The code of the released version: the pinned commit, or the directory at the release tag. On a
+/// host without a known commit path it is the repository, since a guessed path would not open.
 fn source_url(extension: &Value, name: &str, tag: &str) -> String {
     let source = |key: &str| extension.pointer(&format!("/source/{key}"))?.as_str();
+    let commit_path = |repository: &str| {
+        COMMIT_PATHS
+            .iter()
+            .find(|(prefix, _)| repository.starts_with(prefix))
+            .map(|(_, path)| *path)
+    };
     match (source("repository"), source("commit")) {
-        (Some(repository), Some(commit)) if repository.starts_with("https://github.com/") => {
-            format!("{repository}/tree/{commit}")
-        }
-        (Some(repository), _) => repository.to_string(),
+        (Some(repository), Some(commit)) => match commit_path(repository) {
+            Some(path) => format!("{repository}/{path}/{commit}"),
+            None => repository.to_string(),
+        },
+        (Some(repository), None) => repository.to_string(),
         _ => format!("https://github.com/{REPOSITORY}/tree/{tag}/extensions/{name}"),
     }
 }
@@ -80,19 +93,39 @@ fn is_github_login(login: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         && !login.starts_with('-')
         && !login.ends_with('-')
+        && !login.contains("--")
 }
 
 pub fn is_https_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let (host, port) = authority.split_once(':').unwrap_or((authority, ""));
     url.len() <= MAX_URL_CHARS
         && url
             .bytes()
             .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'<' | b'>' | b'\\'))
-        && host.contains('.')
-        && !host.contains('@')
+        && !authority.contains('@')
+        && is_domain_name(host)
+        && (port.is_empty()
+            || port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok())
+}
+
+/// Two or more labels of letters, digits, and `-`. The last label starts with a letter, because
+/// a URL parser reads a host that ends in a number as an IPv4 address.
+fn is_domain_name(host: &str) -> bool {
+    let labels: Vec<&str> = host.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|label| {
+            !label.is_empty()
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+        && labels
+            .last()
+            .is_some_and(|label| label.starts_with(|c: char| c.is_ascii_alphabetic()))
 }
 
 #[cfg(test)]
@@ -111,8 +144,10 @@ mod tests {
         Ok(extension)
     }
 
+    const PIN: &str = "216c992ee8031e29e27ef39426dd85a81acfa23e";
+
     fn external(repository: &str) -> Value {
-        json!({ "name": "outside", "source": { "repository": repository, "commit": "abc123" } })
+        json!({ "name": "outside", "source": { "repository": repository, "commit": PIN } })
     }
 
     #[test]
@@ -125,10 +160,12 @@ mod tests {
                 "author": { "name": "Ryan Yannelli", "handle": "yannelli" },
             })
         );
-        let entry = json!({ "author": { "name": "Ada" }, "website": "https://ada.dev/todo?a=1" });
+        let author = json!({ "name": "Ada", "handle": "a-b" });
+        let website = "https://ada.dev:8443/todo?a=1";
+        let entry = json!({ "author": author, "website": website });
         let todo = about(json!({ "name": "todo" }), entry).unwrap();
-        assert_eq!(todo["author"], json!({ "name": "Ada" }));
-        assert_eq!(todo["website"], "https://ada.dev/todo?a=1");
+        assert_eq!(todo["author"], author);
+        assert_eq!(todo["website"], website);
     }
 
     #[test]
@@ -137,10 +174,20 @@ mod tests {
         let error = about(external(repository), json!({})).unwrap_err();
         assert_eq!(error, "extension \"outside\": author is required");
         let entry = json!({ "author": { "name": "Acme", "handle": "acme" } });
-        let outside = about(external(repository), entry.clone()).unwrap();
-        assert_eq!(outside["sourceUrl"], format!("{repository}/tree/abc123"));
-        let elsewhere = about(external("https://git.acme.dev/outside"), entry).unwrap();
-        assert_eq!(elsewhere["sourceUrl"], "https://git.acme.dev/outside");
+        for (repository, expected) in [
+            (repository, format!("{repository}/tree/{PIN}")),
+            (
+                "https://gitlab.com/acme/outside",
+                format!("https://gitlab.com/acme/outside/-/tree/{PIN}"),
+            ),
+            (
+                "https://git.acme.dev/outside",
+                "https://git.acme.dev/outside".to_string(),
+            ),
+        ] {
+            let outside = about(external(repository), entry.clone()).unwrap();
+            assert_eq!(outside["sourceUrl"], expected);
+        }
     }
 
     #[test]
@@ -161,7 +208,21 @@ mod tests {
                 "invalid handle",
             ),
             (json!({ "website": "http://ada.dev" }), "invalid website"),
+            (
+                json!({ "author": { "name": "Ada", "handle": "a--b" } }),
+                "invalid handle",
+            ),
             (json!({ "website": "https://ada" }), "invalid website"),
+            (json!({ "website": "https://:1.2" }), "invalid website"),
+            (
+                json!({ "website": "https://ada.dev:abc/" }),
+                "invalid website",
+            ),
+            (
+                json!({ "website": "https://ada.dev:99999" }),
+                "invalid website",
+            ),
+            (json!({ "website": "https://ada.999/" }), "invalid website"),
             (
                 json!({ "website": "https://github.com@evil.dev/" }),
                 "invalid website",
