@@ -54,6 +54,7 @@ This job has no checkout or Rust build steps.
 
 The `publish` job downloads the archives, index, and signature.
 It runs `scripts/verify-release.sh <tag> dist` and creates provenance attestations for the archives and `index.json`.
+The script fails when `dist` holds a file that `index.json` does not list, so the job can't attest or upload an unsigned file.
 It then creates a GitHub release with the `CHANGELOG.md` section as notes (generated notes when there is none) and uploads the archives, index, and signature. When the release exists, it uploads the files to it.
 
 To check an attestation, run `gh attestation verify <file> -R yannelli/pi-rust-extensions`.
