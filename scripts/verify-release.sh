@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifies a marketplace release: the Ed25519 signature of index.json, then the SHA-256 and size of each archive.
-# It fails when the directory holds a file the index does not list, so nothing unsigned gets published.
+# It fails when the directory holds anything besides index.json, index.json.sig and the verified archives.
 set -euo pipefail
 
 REPOSITORY="yannelli/pi-rust-extensions"
