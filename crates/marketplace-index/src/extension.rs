@@ -9,7 +9,7 @@ use crate::catalog::{
 };
 use crate::external::External;
 
-const EXTENSION_KEYS: [&str; 9] = [
+const EXTENSION_KEYS: [&str; 11] = [
     "npmParity",
     "binary",
     "name",
@@ -19,8 +19,10 @@ const EXTENSION_KEYS: [&str; 9] = [
     "args",
     "cli",
     "tags",
+    "author",
+    "website",
 ];
-const EXTERNAL_KEYS: [&str; 10] = [
+const EXTERNAL_KEYS: [&str; 12] = [
     "npmParity",
     "binary",
     "name",
@@ -29,6 +31,8 @@ const EXTERNAL_KEYS: [&str; 10] = [
     "args",
     "cli",
     "tags",
+    "author",
+    "website",
     "external",
     "platforms",
 ];

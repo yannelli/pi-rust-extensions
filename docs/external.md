@@ -32,6 +32,8 @@ The build uses stable Rust. A `rust-toolchain.toml` or `.cargo/config.toml` in t
      "name": "<name>",
      "displayName": "<Name>",
      "description": "What it does.",
+     "author": { "name": "<Author>", "handle": "<GitHub login>" },
+     "website": "https://<website>",
      "external": true,
      "binary": "<binary target>",
      "tags": ["tool"]
@@ -42,6 +44,8 @@ The build uses stable Rust. A `rust-toolchain.toml` or `.cargo/config.toml` in t
    | --- | --- |
    | `external` | Must be `true` |
    | `binary` | The binary target in the external repository |
+   | `author` | The author's `name` and optional GitHub `handle` without `@` |
+   | `website` | Optional. An `https` page about the extension. |
    | `platforms` | Optional. The release targets to build, by default all five. |
    | `args` | Optional. Default: none. |
    | `version` | Not allowed. The version comes from the pinned `Cargo.toml`. |
@@ -79,5 +83,5 @@ Commit with `feat(<name>): ...` or `fix(<name>): ...`. Other commit types start 
 | `index` | Compares the shared archives with the recorded checksums, takes the expected file from each external artifact (`scripts/collect-external.sh`), and writes `index.json` |
 
 - A failed external build stops the release. CI builds each extension on Linux for every pull request.
-- Each entry of the index has `source.repository` and `source.commit`. pi shows them in the extension's details.
+- Each entry of the index has `source.repository` and `source.commit`. pi shows them in the extension's details with the author and the website.
 - External code does not run in the jobs that sign or publish.

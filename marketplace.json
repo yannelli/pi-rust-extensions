@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "protocolVersion": 1,
   "minPiVersion": "0.9.2",
+  "author": {
+    "name": "Ryan Yannelli",
+    "handle": "yannelli"
+  },
   "extensions": [
     {
       "name": "ask-user-question",
@@ -609,7 +613,12 @@
         "tool",
         "phone",
         "tui"
-      ]
+      ],
+      "author": {
+        "name": "Ryan Yannelli",
+        "handle": "yannelli"
+      },
+      "website": "https://pi-telnyx.ryanyannelli.com"
     }
   ]
 }

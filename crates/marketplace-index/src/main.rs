@@ -1,5 +1,6 @@
 //! Writes the release `index.json` from `marketplace.json`, the tag, and a directory of archives.
 
+mod about;
 mod archives;
 mod catalog;
 mod extension;

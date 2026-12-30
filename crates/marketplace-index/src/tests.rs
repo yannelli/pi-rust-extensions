@@ -77,9 +77,12 @@ fn repository_catalog_is_valid() {
         &archives_with(&externals),
     )
     .expect("marketplace.json must pass the release index generator");
+    let entries = index["extensions"].as_array().unwrap();
     for binary in archives::BINARIES {
-        let entries = index["extensions"].as_array().unwrap();
         assert!(entries.iter().any(|entry| entry["binary"] == binary));
+    }
+    for entry in entries {
+        assert!(entry["author"]["name"].is_string(), "{}", entry["name"]);
     }
 }
 
@@ -111,6 +114,7 @@ fn builds_contract_index() {
         json!({
             "name": "todo", "displayName": "Todo", "description": "Tracks tasks.", "version": "0.1.0",
             "binary": "pi-rust-ext", "args": ["todo"], "tags": ["tui"], "platforms": TARGETS,
+            "sourceUrl": "https://github.com/yannelli/pi-rust-extensions/tree/v0.1.0/extensions/todo",
         })
     );
     let keys: Vec<&str> = index
@@ -198,7 +202,7 @@ fn external_extensions_use_their_pin() {
     let entry = |extra: Value| {
         let mut base = json!({
             "name": "outside", "displayName": "Outside", "description": "d", "external": true,
-            "binary": "pi-ext-outside"
+            "binary": "pi-ext-outside", "author": { "name": "Acme", "handle": "acme" }
         });
         base.as_object_mut()
             .unwrap()
@@ -224,6 +228,9 @@ fn external_extensions_use_their_pin() {
                 "repository": "https://github.com/acme/outside",
                 "commit": "0123456789abcdef0123456789abcdef01234567"
             },
+            "author": { "name": "Acme", "handle": "acme" },
+            "sourceUrl":
+                "https://github.com/acme/outside/tree/0123456789abcdef0123456789abcdef01234567",
         })
     );
     let binary = index["binaries"]["pi-ext-outside"].as_object().unwrap();
@@ -257,7 +264,7 @@ fn external_extensions_use_their_pin() {
 fn external_extensions_cannot_share_a_binary() {
     let externals = ["a", "b"].map(|name| sample_external(name, "shared"));
     let entries = ["a", "b"].map(|name| {
-        json!({ "name": name, "displayName": name, "description": "d", "external": true, "binary": "shared" })
+        json!({ "name": name, "displayName": name, "description": "d", "external": true, "binary": "shared", "author": { "name": "Acme" } })
     });
     let catalog = json!({ "schemaVersion": 1, "extensions": entries });
     let archives = archives_with(&externals[..1]);
