@@ -59,6 +59,8 @@ fi
 
 (cd "$root" && "$timeout_command" 300 cargo run --quiet --offline --locked -p marketplace-index -- \
   "$work/marketplace.json" "$work/external.json" "$tag" "$release" "$release/index.json")
+# The publish job downloads only the archives, index.json, and index.json.sig.
+rm "$release/SHA256SUMS"
 
 openssl genpkey -algorithm ed25519 -out "$work/key.pem" 2> /dev/null
 public_key="$(openssl pkey -in "$work/key.pem" -pubout -outform DER | tail -c 32 | openssl base64 -A)"
@@ -110,7 +112,7 @@ expect_fail "default key rejects throwaway signature" "signature is not valid" "
 
 dir="$(fresh)"
 edit_index "$dir" '.binaries |= {"pi-rust-ext"} | .extensions |= map(select(.source == null) | .binary = "pi-rust-ext")'
-rm "$dir"/pi-rust-ext-extra-*
+rm "$dir"/pi-rust-ext-extra-* "$dir/$external"
 sign "$dir"
 expect_pass "legacy single-binary release" --public-key "$public_key" "$tag" "$dir"
 
@@ -221,6 +223,47 @@ dir="$(fresh)"
 edit_index "$dir" '.binaries["pi-rust-ext-extra"]["x86_64-pc-windows-msvc"].size += 1'
 sign "$dir"
 expect_fail "wrong secondary size" "$extra: size" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+rm "$dir/index.json.sig"
+expect_fail "missing signature" "missing index.json.sig" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+printf 'unsigned\n' > "$dir/pi-ext-planted-x86_64-unknown-linux-musl.tar.gz"
+expect_fail "unlisted archive" "unlisted file: pi-ext-planted-x86_64-unknown-linux-musl.tar.gz" \
+  --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+printf 'unsigned\n' > "$dir/.planted.zip"
+expect_fail "unlisted hidden file" "unlisted file: .planted.zip" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+mkdir "$dir/nested"
+expect_fail "unlisted directory" "unlisted file: nested" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+rm "$dir/index.json"
+expect_fail "missing index" "missing index.json" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+printf 'unsigned\n' > "$dir/pi-rust-ext x86_64-unknown-linux-musl.tar.gz"
+expect_fail "unlisted file with a space" "unlisted file: pi-rust-ext x86_64-unknown-linux-musl.tar.gz" \
+  --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+mv "$dir/$external" "$work/outside-copy"
+ln -s "$work/outside-copy" "$dir/$external"
+expect_fail "symlinked archive" "not a regular file: $external" --public-key "$public_key" "$tag" "$dir"
+
+dir="$(fresh)"
+mv "$dir/index.json" "$work/index-copy.json"
+ln -s "$work/index-copy.json" "$dir/index.json"
+expect_fail "symlinked index" "not a regular file: index.json" --public-key "$public_key" "$tag" "$dir"
+
+dir="$work/release with space"
+mkdir "$dir"
+cp "$release"/* "$dir"
+expect_pass "release directory with a space" --public-key "$public_key" "$tag" "$dir"
 
 if [ "$failures" -ne 0 ]; then
   echo "test-verify-release: $failures case(s) failed" >&2

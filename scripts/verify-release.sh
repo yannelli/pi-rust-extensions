@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Verifies a marketplace release: the Ed25519 signature of index.json, then the SHA-256 and size of each archive.
+# It fails when the directory holds anything besides index.json, index.json.sig and the verified archives.
 set -euo pipefail
 
 REPOSITORY="yannelli/pi-rust-extensions"
@@ -49,6 +50,10 @@ else
   download "$base/index.json" "$dir/index.json"
   download "$base/index.json.sig" "$dir/index.json.sig"
 fi
+for file in index.json index.json.sig; do
+  [ -f "$dir/$file" ] || die "missing $file"
+done
+listed=(index.json index.json.sig)
 
 # Ed25519 SubjectPublicKeyInfo DER: the RFC 8410 prefix, then the 32 raw key bytes.
 {
@@ -122,7 +127,20 @@ for binary in $binaries; do
     actual_size="$(wc -c < "$dir/$name" | tr -d ' ')"
     [ "$actual_sha" = "$sha256" ] || die "$name: SHA-256 $actual_sha does not match index $sha256"
     [ "$actual_size" = "$size" ] || die "$name: size $actual_size does not match index $size"
+    listed+=("$name")
     echo "ok: $name"
   done
 done
+
+shopt -s dotglob nullglob
+for path in "$dir"/*; do
+  entry="${path##*/}"
+  found=""
+  for name in "${listed[@]}"; do
+    [ "$name" = "$entry" ] && found=1 && break
+  done
+  [ -n "$found" ] || die "unlisted file: $entry"
+  [ -f "$path" ] && [ ! -L "$path" ] || die "not a regular file: $entry"
+done
+echo "ok: no unlisted files"
 echo "verified $tag"
