@@ -18,6 +18,15 @@
       "tags": [
         "tui",
         "tool"
+      ],
+      "portedFrom": [
+        {
+          "package": "@juicesharp/rpiv-ask-user-question",
+          "author": {
+            "name": "juicesharp",
+            "handle": "juicesharp"
+          }
+        }
       ]
     },
     {
@@ -31,6 +40,16 @@
       "tags": [
         "shell",
         "tui"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-background-tasks",
+          "version": "2.6.10",
+          "author": {
+            "name": "Ismail",
+            "handle": "ismailsaleekh"
+          }
+        }
       ]
     },
     {
@@ -45,6 +64,15 @@
       "tags": [
         "browser",
         "automation"
+      ],
+      "inspiredBy": [
+        {
+          "package": "pi-chrome",
+          "author": {
+            "name": "tianrendong",
+            "handle": "tianrendong"
+          }
+        }
       ]
     },
     {
@@ -59,6 +87,16 @@
         "claude",
         "plugins",
         "tui"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-claude-marketplace",
+          "version": "0.20.1",
+          "author": {
+            "name": "Alessandro Colomba",
+            "handle": "acolomba"
+          }
+        }
       ]
     },
     {
@@ -86,6 +124,16 @@
       "tags": [
         "desktop",
         "automation"
+      ],
+      "portedFrom": [
+        {
+          "package": "@injaneity/pi-computer-use",
+          "version": "0.5.1",
+          "author": {
+            "name": "Zane Chee",
+            "handle": "injaneity"
+          }
+        }
       ]
     },
     {
@@ -98,6 +146,16 @@
       ],
       "tags": [
         "context"
+      ],
+      "portedFrom": [
+        {
+          "package": "@d3ara1n/pi-context-include",
+          "version": "3.0.0",
+          "author": {
+            "name": "Dearain",
+            "handle": "d3ara1n"
+          }
+        }
       ]
     },
     {
@@ -231,6 +289,16 @@
       "tags": [
         "workflow",
         "tui"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-goal-x",
+          "version": "0.34.1",
+          "author": {
+            "name": "pi-goal-x contributors",
+            "handle": "tmonk"
+          }
+        }
       ]
     },
     {
@@ -289,6 +357,15 @@
         "formatting",
         "lsp",
         "tui"
+      ],
+      "inspiredBy": [
+        {
+          "package": "pi-lens",
+          "author": {
+            "name": "Apostolos Mantzaris",
+            "handle": "apmantza"
+          }
+        }
       ]
     },
     {
@@ -334,6 +411,16 @@
         "workflow",
         "tui",
         "tool"
+      ],
+      "portedFrom": [
+        {
+          "package": "@narumitw/pi-plan-mode",
+          "version": "0.62.0",
+          "author": {
+            "name": "なるみ",
+            "handle": "narumiruna"
+          }
+        }
       ]
     },
     {
@@ -362,6 +449,16 @@
       "tags": [
         "git",
         "workflow"
+      ],
+      "portedFrom": [
+        {
+          "package": "@ayulab/pi-rewind",
+          "version": "0.4.6",
+          "author": {
+            "name": "ayu",
+            "handle": "ayu-exorcist"
+          }
+        }
       ]
     },
     {
@@ -377,6 +474,16 @@
         "shell",
         "context",
         "tool"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-rtk-optimizer",
+          "version": "0.9.0",
+          "author": {
+            "name": "MasuRii",
+            "handle": "MasuRii"
+          }
+        }
       ]
     },
     {
@@ -431,6 +538,15 @@
         "agents",
         "tui",
         "tool"
+      ],
+      "inspiredBy": [
+        {
+          "package": "pi-subagents",
+          "author": {
+            "name": "Nico Bailon",
+            "handle": "nicobailon"
+          }
+        }
       ]
     },
     {
@@ -458,6 +574,15 @@
       "tags": [
         "tui",
         "tool"
+      ],
+      "portedFrom": [
+        {
+          "package": "@juicesharp/rpiv-todo",
+          "author": {
+            "name": "juicesharp",
+            "handle": "juicesharp"
+          }
+        }
       ]
     },
     {
@@ -515,6 +640,16 @@
         "evaluation",
         "api",
         "tui"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-typesafe",
+          "version": "0.13.1",
+          "author": {
+            "name": "Ryan Gapac",
+            "handle": "DevMortimer"
+          }
+        }
       ]
     },
     {
@@ -529,6 +664,16 @@
       "tags": [
         "web",
         "search"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-web-search",
+          "version": "1.7.0",
+          "author": {
+            "name": "ttttmr",
+            "handle": "ttttmr"
+          }
+        }
       ]
     },
     {
@@ -558,6 +703,16 @@
       "tags": [
         "terminal",
         "tui"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-zentui",
+          "version": "0.36.0",
+          "author": {
+            "name": "Luka",
+            "handle": "lmilojevicc"
+          }
+        }
       ]
     },
     {
@@ -572,6 +727,16 @@
       "tags": [
         "compaction",
         "context"
+      ],
+      "portedFrom": [
+        {
+          "package": "@pi-unipi/compactor",
+          "version": "3.0.0",
+          "author": {
+            "name": "Neuron Mr White",
+            "handle": "Neuron-Mr-White"
+          }
+        }
       ]
     },
     {
@@ -586,6 +751,16 @@
       "tags": [
         "memory",
         "compaction"
+      ],
+      "portedFrom": [
+        {
+          "package": "pi-observational-memory",
+          "version": "3.1.4",
+          "author": {
+            "name": "elpapi42",
+            "handle": "elpapi42"
+          }
+        }
       ]
     },
     {
@@ -601,6 +776,22 @@
         "providers",
         "oauth",
         "routing"
+      ],
+      "portedFrom": [
+        {
+          "package": "@nredd/pi-subscription-router",
+          "author": {
+            "name": "Nicholas Redd",
+            "handle": "nredd"
+          }
+        },
+        {
+          "package": "@henryqw/pi-multi-codex",
+          "author": {
+            "name": "Henry Wang",
+            "handle": "HenryQW"
+          }
+        }
       ]
     },
     {
@@ -618,7 +809,18 @@
         "name": "Ryan Yannelli",
         "handle": "yannelli"
       },
-      "website": "https://pi-telnyx.ryanyannelli.com"
+      "website": "https://pi-telnyx.ryanyannelli.com",
+      "portedFrom": [
+        {
+          "package": "pi-telnyx",
+          "version": "0.2.1",
+          "author": {
+            "name": "Ryan Yannelli",
+            "handle": "yannelli"
+          },
+          "url": "https://github.com/yannelli/pi-telnyx/tree/v0.2.1"
+        }
+      ]
     }
   ]
 }

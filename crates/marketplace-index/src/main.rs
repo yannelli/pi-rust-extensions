@@ -5,6 +5,7 @@ mod archives;
 mod catalog;
 mod extension;
 mod external;
+mod origins;
 #[cfg(test)]
 mod tests;
 

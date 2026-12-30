@@ -5,13 +5,15 @@ use serde_json::{Map, Value, json};
 use crate::catalog::{
     REPOSITORY, as_object, optional_string, reject_unknown_keys, required_string,
 };
+use crate::origins::add_origins;
 
 const AUTHOR_KEYS: [&str; 2] = ["name", "handle"];
 const MAX_NAME_CHARS: usize = 64;
 const MAX_URL_CHARS: usize = 200;
 
-/// Adds `author`, `website`, and `sourceUrl` to `extension`. An extension of this repository without
-/// an author gets `default_author`. An external one must name its author.
+/// Adds `author`, `website`, `sourceUrl`, and the origins to `extension`. `author` wrote this code, so
+/// for a port it is the porter. An extension of this repository without an author gets
+/// `default_author`. An external one must name its author.
 pub fn add_about(
     extension: &mut Value,
     entry: &Map<String, Value>,
@@ -40,7 +42,7 @@ pub fn add_about(
     if let Some(website) = website {
         extension["website"] = json!(website);
     }
-    Ok(())
+    add_origins(extension, entry, &context)
 }
 
 /// `{ "name": ..., "handle": ... }`. The optional handle is a GitHub login without `@`.
@@ -80,7 +82,7 @@ fn is_github_login(login: &str) -> bool {
         && !login.ends_with('-')
 }
 
-fn is_https_url(url: &str) -> bool {
+pub fn is_https_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };

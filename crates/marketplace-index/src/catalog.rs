@@ -145,7 +145,7 @@ pub fn build_index(
     }))
 }
 
-fn exact_npm_spec(spec: &str) -> bool {
+pub fn exact_npm_spec(spec: &str) -> bool {
     let Some((name, version)) = spec.rsplit_once('@') else {
         return false;
     };

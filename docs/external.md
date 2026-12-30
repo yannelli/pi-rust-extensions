@@ -46,6 +46,7 @@ The build uses stable Rust. A `rust-toolchain.toml` or `.cargo/config.toml` in t
    | `binary` | The binary target in the external repository |
    | `author` | The author's `name` and optional GitHub `handle` without `@` |
    | `website` | Optional. An `https` page about the extension. |
+   | `portedFrom`, `inspiredBy` | Optional. The [original packages](release.md#marketplace-index) and their authors. |
    | `platforms` | Optional. The release targets to build, by default all five. |
    | `args` | Optional. Default: none. |
    | `version` | Not allowed. The version comes from the pinned `Cargo.toml`. |
