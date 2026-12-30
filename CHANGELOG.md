@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.58] - 2026-12-30
+
+### Fixed
+
+- **release:** reject files missing from index.json ([3b0b61b](https://github.com/yannelli/pi-rust-extensions/commit/3b0b61bd17a7f6da77c34bf5e9f7cd5416b548a8))
+
 ## [0.5.57] - 2026-12-30
 
 ### Added
