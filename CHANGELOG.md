@@ -2,6 +2,13 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.59] - 2026-12-30
+
+### Added
+
+- **marketplace:** list original packages of ports ([e2f5a02](https://github.com/yannelli/pi-rust-extensions/commit/e2f5a0233dc85e131331d4f9b1bbfb678e6ed11b))
+- **marketplace:** list authors and websites ([e7089ff](https://github.com/yannelli/pi-rust-extensions/commit/e7089ff9d72b1374b61e2078be87de016c81e34f))
+
 ## [0.5.58] - 2026-12-30
 
 ### Fixed
