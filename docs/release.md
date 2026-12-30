@@ -79,11 +79,15 @@ The generator reads digests from `SHA256SUMS` and sizes from the archive files.
 | `schemaVersion` | Must be 1 |
 | `protocolVersion` | Default: 1 |
 | `minPiVersion` | Default: `0.7.7` |
+| `author` | Default `author` of the extensions in this repository |
 | `extensions` | Array of extension entries |
 
 Each extension needs `name`, `displayName`, and `description`.
 The optional `version` defaults to the workspace version. The optional `args` defaults to `[name]`; its first item must be the name.
 The optional `tags` field holds an array of strings.
+The optional `author` has a `name` and an optional GitHub `handle` without `@`. Set it when someone other than the default author wrote the extension. The optional `website` is an `https` page about the extension. The generator adds `sourceUrl`, the code of the released version.
+A port sets `portedFrom`, a list of the original packages with `package`, `author`, and the `version` that the port follows. pi then shows the original author as Author and the extension's `author` as Ported by. Leave out `version` when it is not known. pi shows full parity for a version that `npmParity` lists and partial parity for the others.
+An extension that only takes ideas or names from a package sets `inspiredBy` instead, with `package` and `author`. pi shows no porter and no parity for it. Both link to the package on npm. Set `url` for a package that is not on npm.
 `npmParity` lists exact npm releases with verified feature and configuration parity, for example `["pi-example@1.2.3", "@scope/example@1.2.4"]`. Include a version only after testing the native port against that release. Omit the field for partial ports. Each release can appear only once in the signed catalog. Pi uses these entries to suggest native alternatives without changing the user's installation.
 The optional `cli` field lists shell commands that pi adds for the extension, such as `pi agents`. Each has a `name`, `flags`, or both, a `description`, an optional `usage`, and `args`, whose first item must be the extension name. See [Shell commands](https://github.com/yannelli/pi-rust/blob/main/docs/extensions/native-protocol.md#shell-commands) in pi-rust. A pi without that feature ignores the field.
 The optional `binary` defaults to `pi-rust-ext`. Set it to `pi-rust-ext-extra` for extensions that add third-party dependencies beyond the SDK. The generator sets `platforms` and rejects unknown binaries and fields.

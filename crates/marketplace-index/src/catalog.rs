@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
+use crate::about::{add_about, checked_author};
 use crate::archives::{Archive, archive_keys};
 use crate::extension::build_extension;
 use crate::external::External;
@@ -11,12 +12,14 @@ pub const SCHEMA_VERSION: u64 = 1;
 pub const DEFAULT_PROTOCOL_VERSION: u64 = 1;
 pub const DEFAULT_MIN_PI_VERSION: &str = "0.7.7";
 
-const CATALOG_KEYS: [&str; 4] = [
+const CATALOG_KEYS: [&str; 5] = [
     "schemaVersion",
     "protocolVersion",
     "minPiVersion",
+    "author",
     "extensions",
 ];
+
 /// Builds the schema v1 index. `version` is the workspace version; the tag must be `v<version>`.
 pub fn build_index(
     catalog: &Value,
@@ -51,6 +54,11 @@ pub fn build_index(
             "marketplace.json: invalid minPiVersion {min_pi_version:?}"
         ));
     }
+
+    let default_author = catalog
+        .get("author")
+        .map(|author| checked_author(author, "marketplace.json"))
+        .transpose()?;
 
     let base = format!("https://github.com/{REPOSITORY}/releases/download/{tag}");
     let mut binaries = BTreeMap::new();
@@ -90,6 +98,8 @@ pub fn build_index(
     let mut extensions = Vec::with_capacity(entries.len());
     for entry in entries {
         let mut extension = build_extension(entry, externals, version)?;
+        let fields = as_object(entry, "extension")?;
+        add_about(&mut extension, fields, default_author.as_ref(), tag)?;
         let name = extension["name"].as_str().unwrap_or_default().to_string();
         let binary = extension["binary"].as_str().unwrap_or_default();
         if extension.get("source").is_some() && !external_binaries.insert(binary.to_string()) {
@@ -135,7 +145,7 @@ pub fn build_index(
     }))
 }
 
-fn exact_npm_spec(spec: &str) -> bool {
+pub fn exact_npm_spec(spec: &str) -> bool {
     let Some((name, version)) = spec.rsplit_once('@') else {
         return false;
     };

@@ -41,6 +41,7 @@ done
 external="pi-ext-outside-x86_64-unknown-linux-musl.tar.gz"
 jq '.extensions |= map(select(.external | not)) + [{name: "outside", displayName: "Outside",
   description: "An external extension", external: true, binary: "pi-ext-outside",
+  author: {name: "Acme", handle: "acme"}, website: "https://acme.dev",
   platforms: ["x86_64-unknown-linux-musl"]}]' "$root/marketplace.json" > "$work/marketplace.json"
 jq -n '[{name: "outside", binary: "pi-ext-outside", args: [], package: "outside", version: "2.3.4",
   repository: "https://github.com/acme/outside", commit: ("0123456789" * 4),
