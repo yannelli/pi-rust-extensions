@@ -52,8 +52,7 @@ fn sample_catalog() -> Value {
     })
 }
 
-#[test]
-fn repository_catalog_is_valid() {
+fn repository_index() -> Value {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../marketplace.json");
     let catalog: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let version = env!("CARGO_PKG_VERSION");
@@ -69,14 +68,19 @@ fn repository_catalog_is_valid() {
             )
         })
         .collect();
-    let index = crate::catalog::build_index(
+    crate::catalog::build_index(
         &catalog,
         &externals,
         &format!("v{version}"),
         version,
         &archives_with(&externals),
     )
-    .expect("marketplace.json must pass the release index generator");
+    .expect("marketplace.json must pass the release index generator")
+}
+
+#[test]
+fn repository_catalog_is_valid() {
+    let index = repository_index();
     let entries = index["extensions"].as_array().unwrap();
     for binary in archives::BINARIES {
         assert!(entries.iter().any(|entry| entry["binary"] == binary));
@@ -84,6 +88,20 @@ fn repository_catalog_is_valid() {
     for entry in entries {
         assert!(entry["author"]["name"].is_string(), "{}", entry["name"]);
     }
+}
+
+// pi keys a disabled extension by args[0], so changing it re-enables rewind.
+#[test]
+fn repository_rewind_keeps_its_native_path() {
+    let index = repository_index();
+    let rewind = index["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["name"] == "rewind")
+        .expect("marketplace.json lists rewind");
+    assert_eq!(rewind["binary"], "pi-rust-rewind");
+    assert_eq!(rewind["args"], json!(["rewind"]));
 }
 
 fn build_error(catalog: &Value) -> String {

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Created 2026-12-24. Last updated 2026-12-30.
+Created 2026-12-24. Last updated 2026-12-31.
 
 ## Agent sessions
 
@@ -38,7 +38,7 @@ Background work that reads the whole session branch, as `observational-memory` d
 
 ## Native calls
 
-`scripts/bench-runtime.py` measures direct extension calls without the agent loop: `todo` list calls, `tool-results` cleanup of 1,000 terminal lines, and startup with 1 and 22 extensions. Run `python3 scripts/bench-runtime.py --help` for the build commands.
+`scripts/bench-runtime.py` measures direct extension calls without the agent loop: `todo` list calls, `tool-results` cleanup of 1,000 terminal lines, and startup with 1 and 21 extensions. Run `python3 scripts/bench-runtime.py --help` for the build commands.
 
 ## Daemon
 
