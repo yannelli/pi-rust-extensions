@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.62] - 2026-12-31
+
+### Added
+
+- **rewind:** release snapshot engine ([0610b72](https://github.com/yannelli/pi-rust-extensions/commit/0610b72a4f936e91d928d0104cdd78fdb337c853))
+
 ## [0.5.61] - 2026-12-31
 
 ### Added
