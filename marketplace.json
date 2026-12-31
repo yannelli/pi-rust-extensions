@@ -442,7 +442,8 @@
       "name": "rewind",
       "displayName": "Rewind",
       "description": "Per-turn shadow git checkpoints and conversation restoration.",
-      "version": "0.5.57",
+      "external": true,
+      "binary": "pi-rust-rewind",
       "args": [
         "rewind"
       ],
@@ -450,6 +451,10 @@
         "git",
         "workflow"
       ],
+      "author": {
+        "name": "Ryan Yannelli",
+        "handle": "yannelli"
+      },
       "portedFrom": [
         {
           "package": "@ayulab/pi-rewind",

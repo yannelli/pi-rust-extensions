@@ -6,7 +6,6 @@ const EXTENSIONS: &[dispatch::Extension] = &[
     ("lens", pi_ext_lens::main),
     ("background-tasks", pi_ext_background_tasks::main),
     ("goal", pi_ext_goal::main),
-    ("rewind", pi_ext_rewind::main),
     ("ssh", pi_ext_ssh::main),
     ("iterm2", pi_ext_iterm2::main),
     ("hybrid-router", pi_ext_hybrid_router::main),
