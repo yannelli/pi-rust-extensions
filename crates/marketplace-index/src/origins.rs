@@ -135,6 +135,21 @@ mod tests {
                 "invalid url",
             ),
             (
+                "portedFrom",
+                json!({ "package": "goal", "url": "https://:1.2", "author": ada }),
+                "invalid url",
+            ),
+            (
+                "portedFrom",
+                json!({ "package": "goal", "url": "https://x.dev:99999", "author": ada }),
+                "invalid url",
+            ),
+            (
+                "inspiredBy",
+                json!({ "package": "goal", "author": { "name": "Ada", "handle": "a--b" } }),
+                "invalid handle",
+            ),
+            (
                 "inspiredBy",
                 json!({ "package": "goal", "version": "1.0.0", "author": ada }),
                 "unknown field \"version\"",
