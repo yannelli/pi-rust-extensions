@@ -718,11 +718,24 @@ async fn workflows_run_agents_in_parallel_and_pipelines() {
     let mut host = TestHost::start(pi_ext_subagents::extension());
     host.initialize(&d.agent, &d.cwd).await;
     host.answer("tools.getAll", json!([{ "name": "subagent" }]));
-    host.request(9, "event", json!({ "name": "session_start", "event": { "type": "session_start" }, "ctx": ctx(&d.cwd) })).await;
-    let registered = seen_or_next(&mut host, "register.tool", |p| {
-        p["name"] == "subagent_workflow"
-    })
-    .await;
+    let start = json!({ "name": "session_start", "event": { "type": "session_start" }, "ctx": ctx(&d.cwd) });
+    host.request(9, "event", start.clone()).await;
+    host.until_response(9).await;
+    let registered = host
+        .seen_of("register.tool")
+        .into_iter()
+        .find(|p| p["name"] == "subagent_workflow")
+        .expect("the workflow tool must be registered before session_start returns");
+    host.request(10, "event", start).await;
+    host.until_response(10).await;
+    assert_eq!(
+        host.seen_of("register.tool")
+            .iter()
+            .filter(|p| p["name"] == "subagent_workflow")
+            .count(),
+        1,
+        "a later session_start must not register the tool again"
+    );
     assert!(
         registered["description"]
             .as_str()

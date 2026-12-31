@@ -209,6 +209,12 @@ fn workflow_tool_registers_at_startup_and_runs_agents() {
         "the tool exists in the real host: {}",
         output.stderr
     );
+    assert_ne!(results[0]["isError"], true, "{}", results[0]);
+    assert!(
+        output
+            .tool_names(0)
+            .contains(&"subagent_workflow".to_string())
+    );
     let details = &results[0]["result"]["details"];
     assert_eq!(details["status"], "completed", "{details}");
     assert_eq!(details["result"]["a"], "main is in src/main.rs");
