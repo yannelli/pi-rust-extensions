@@ -441,24 +441,23 @@
     {
       "name": "rewind",
       "displayName": "Rewind",
-      "description": "Per-turn shadow git checkpoints and conversation restoration.",
+      "description": "Restore files, chat, or both to an earlier turn with /rewind.",
       "external": true,
       "binary": "pi-rust-rewind",
       "args": [
         "rewind"
       ],
       "tags": [
-        "git",
+        "checkpoints",
         "workflow"
       ],
       "author": {
         "name": "Ryan Yannelli",
         "handle": "yannelli"
       },
-      "portedFrom": [
+      "inspiredBy": [
         {
           "package": "@ayulab/pi-rewind",
-          "version": "0.4.6",
           "author": {
             "name": "ayu",
             "handle": "ayu-exorcist"
