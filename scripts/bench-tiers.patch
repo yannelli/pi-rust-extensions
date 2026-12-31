@@ -1,8 +1,13 @@
 diff --git a/pi_agent_bench/catalog.py b/pi_agent_bench/catalog.py
-index e47a5eb..c385fd1 100644
+index e47a5eb..7d7e930 100644
 --- a/pi_agent_bench/catalog.py
 +++ b/pi_agent_bench/catalog.py
-@@ -13,7 +13,7 @@ RANKING = (
+@@ -9,11 +9,11 @@ from pathlib import Path
+ RANKING = (
+     "todo", "web-search", "subagents", "permissions", "hooks",
+     "plan-mode", "background-tasks", "ask-user-question", "tool-results", "statusline",
+-    "compactor", "rewind", "deferred", "goal", "timers",
++    "compactor", "deferred", "goal", "timers",
      "lens", "context-include", "claude-marketplace", "recap", "workflows",
      "ssh", "observational-memory", "typesafe", "iterm2", "compact-tui",
      "simple-goal", "ollama", "hybrid-router", "subscription-router", "chrome",

@@ -2,3 +2,7 @@
 	path = external/telnyx
 	url = https://github.com/yannelli/pi-rust-telnyx
 	update = none
+[submodule "external/rewind"]
+	path = external/rewind
+	url = https://github.com/yannelli/pi-rust-rewind
+	update = none

@@ -38,7 +38,7 @@ from time import perf_counter_ns, sleep
 
 CATALOG = json.loads(Path("marketplace.json").read_text())["extensions"]
 BINARY = {e["name"]: e.get("binary", "pi-rust-ext") for e in CATALOG}
-MANY = """todo goal rewind ssh iterm2 statusline ask-user-question subagents
+MANY = """todo goal ssh iterm2 statusline ask-user-question subagents
 claude-marketplace context-include deferred compact-tui workflows plan-mode
 background-tasks tool-results hooks permissions timers recap web-search typesafe""".split()
 TERMINAL = "".join(

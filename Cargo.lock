@@ -999,17 +999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pi-ext-rewind"
-version = "0.5.60"
-dependencies = [
- "pi-ext-e2e",
- "pi-ext-sdk",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "pi-ext-rtk"
 version = "0.5.60"
 dependencies = [
@@ -1239,7 +1228,6 @@ dependencies = [
  "pi-ext-permissions",
  "pi-ext-plan-mode",
  "pi-ext-recap",
- "pi-ext-rewind",
  "pi-ext-rtk",
  "pi-ext-sdk",
  "pi-ext-simple-goal",
