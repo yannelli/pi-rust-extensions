@@ -2,6 +2,16 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.61] - 2026-12-31
+
+### Added
+
+- **rewind:** move to its own repository ([d449ebd](https://github.com/yannelli/pi-rust-extensions/commit/d449ebd2513e210024781ab82ab05c458e4a2099))
+
+### Fixed
+
+- **rewind:** keep the extension path ([72e02a4](https://github.com/yannelli/pi-rust-extensions/commit/72e02a4cd7170519840980e3a44a0137ee0dfb56))
+
 ## [0.5.60] - 2026-12-30
 
 ### Fixed
