@@ -444,6 +444,9 @@
       "description": "Per-turn shadow git checkpoints and conversation restoration.",
       "external": true,
       "binary": "pi-rust-rewind",
+      "args": [
+        "rewind"
+      ],
       "tags": [
         "git",
         "workflow"
