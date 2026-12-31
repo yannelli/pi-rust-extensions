@@ -48,6 +48,7 @@ pub struct App {
     sent: Arc<Mutex<Vec<String>>>,
     warned_untrusted: Arc<AtomicBool>,
     pub theme: Arc<Mutex<Option<pi_ext_sdk::Theme>>>,
+    startup_tools: Arc<tokio::sync::OnceCell<()>>,
     flag_done: Arc<AtomicBool>,
     /// Finished detached calls of the session whose notice is not sent yet.
     detached_waiting: Arc<AtomicUsize>,
@@ -150,6 +151,16 @@ impl App {
             runner: Some(runner),
             ..App::default()
         }
+    }
+
+    /// Both the first prompt and the startup workflow need the configured tools.
+    pub(crate) async fn register_startup_tools(&self, host: &Host) {
+        self.startup_tools
+            .get_or_init(|| async {
+                self.remember(host);
+                crate::register_tools(self, host).await;
+            })
+            .await;
     }
 
     pub fn remember(&self, host: &Host) {

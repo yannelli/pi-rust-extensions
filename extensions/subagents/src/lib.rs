@@ -104,8 +104,7 @@ pub async fn register_tools(app: &App, host: &Host) {
 }
 
 async fn on_session_start(app: App, host: Host) -> Result<()> {
-    app.remember(&host);
-    register_tools(&app, &host).await;
+    app.register_startup_tools(&host).await;
     bus::serve(app.clone(), host.clone()).await?;
     schedule::serve(app.clone(), host.clone()).await?;
     if host.has_ui()
@@ -135,6 +134,7 @@ fn build(app: App) -> Extension {
     let messaging_app = app.clone();
     let detached_app = app.clone();
     let start_app = app.clone();
+    let registration_app = app.clone();
     let fleet_app = app.clone();
     let handoff_app = app.clone();
     let mention_app = app.clone();
@@ -217,6 +217,14 @@ fn build(app: App) -> Extension {
             async move {
                 *app.theme.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 Ok(())
+            }
+        })
+        // The host can send its first prompt as soon as session_start returns. on_start runs detached.
+        .on("session_start", move |ev: EventCtx| {
+            let app = registration_app.clone();
+            async move {
+                app.register_startup_tools(ev.host()).await;
+                Ok(EventReply::none())
             }
         })
         .on_start(move |host: Host| active_work::serve(sync_app.clone(), host))
