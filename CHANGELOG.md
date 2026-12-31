@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.63] - 2026-12-31
+
+### Fixed
+
+- **subagents:** await workflow tool registration ([6bc2376](https://github.com/yannelli/pi-rust-extensions/commit/6bc23764eb65df6b828547ccc758ce990347c8df))
+
 ## [0.5.62] - 2026-12-31
 
 ### Added
