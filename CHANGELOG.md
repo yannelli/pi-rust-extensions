@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.65] - 2027-01-01
+
+### Added
+
+- **rewind:** ship compact checkpoints ([9f05e4e](https://github.com/yannelli/pi-rust-extensions/commit/9f05e4e5f084937d9ea05708539f309c2029abfa))
+
 ## [0.5.64] - 2026-12-31
 
 ### Changed
