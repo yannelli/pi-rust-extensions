@@ -173,6 +173,14 @@ impl Cx<'_> {
         result
     }
 
+    /// JSON form of a host call argument within this run's limits. Unlike [`Val::to_json`], a
+    /// value that is too large fails instead of becoming null.
+    pub fn to_json(&self, value: &Val) -> Result<crate::Json, ScriptError> {
+        value
+            .to_json_within(self.m.limits.max_json_bytes())
+            .map_err(|message| ScriptError::new(ErrorKind::Runtime, message, self.pos))
+    }
+
     /// `ErrorKind::Host` error at the current call site.
     pub fn error(&self, message: impl Into<String>) -> ScriptError {
         ScriptError::new(ErrorKind::Host, message, self.pos)

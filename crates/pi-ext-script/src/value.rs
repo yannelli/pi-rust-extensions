@@ -239,7 +239,6 @@ impl Val {
     ) -> Result<Json, String> {
         let size = match self {
             Val::Str(s) => JSON_NODE_BYTES + s.len(),
-            Val::Arr(a) => JSON_NODE_BYTES * (1 + a.items.borrow().len()),
             _ => JSON_NODE_BYTES,
         };
         *bytes_left = bytes_left
