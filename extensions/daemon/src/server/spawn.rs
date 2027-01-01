@@ -426,7 +426,7 @@ impl Daemon {
             let (program, args) = super::shim::direct_command(
                 &info.program,
                 start_args(info, prompt.as_deref(), first),
-                &env,
+                &mut env,
                 cfg!(windows),
             );
             let spec = Spec {

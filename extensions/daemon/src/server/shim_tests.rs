@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{direct_command, parse_node_shim};
+use super::{NodeShim, direct_command, parse_node_shim};
 
 const CLI: &str = r"node_modules\@earendil-works\pi-coding-agent\dist\cli.js";
 
@@ -49,14 +49,25 @@ const WRITTEN_BY_NPM_12: &str = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0
 fn npm_shims_name_their_node_script() {
     assert_eq!(npm_shim("", CLI), WRITTEN_BY_NPM);
     assert_eq!(npm12_shim("", CLI), WRITTEN_BY_NPM_12);
-    for shim in [npm_shim, npm12_shim] {
+    for (shim, node_env_without_js) in [
+        (npm_shim as fn(&str, &str) -> String, false),
+        (npm12_shim, true),
+    ] {
         assert_eq!(
             parse_node_shim(&shim("", CLI)),
-            Some((Vec::new(), CLI.to_owned()))
+            Some(NodeShim {
+                node_args: Vec::new(),
+                script: CLI.to_owned(),
+                node_env_without_js,
+            })
         );
         assert_eq!(
-            parse_node_shim(&shim("--no-warnings", r"..\pi\cli.js")),
-            Some((strings(&["--no-warnings"]), r"..\pi\cli.js".to_owned()))
+            parse_node_shim(&shim("--no-warnings\t--x=1", r"..\pi\cli.js")),
+            Some(NodeShim {
+                node_args: strings(&["--no-warnings", "--x=1"]),
+                script: r"..\pi\cli.js".to_owned(),
+                node_env_without_js,
+            })
         );
     }
     // Line endings that a copy turned into `\n`.
@@ -77,6 +88,9 @@ fn other_batch_files_are_not_node_shims() {
     // The CRT reads `--x"%dp0%\cli.js"` as one argument.
     let no_separator = npm_shim("--x", CLI).replace("--x \"", "--x\"");
     let positional = npm_shim("other.js", CLI);
+    // The CRT splits only on spaces and tabs.
+    let no_break_space = npm_shim("--title=pi\u{a0}--no-warnings", CLI);
+    let bare_cr = npm_shim("--title=pi\r--no-warnings", CLI);
     let both_pathext = npm12_shim("", CLI).replace(
         "  SET \"_prog=node\"\r\n",
         "  SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n",
@@ -99,6 +113,8 @@ fn other_batch_files_are_not_node_shims() {
         &env_vars,
         &no_separator,
         &positional,
+        &no_break_space,
+        &bare_cr,
         &both_pathext,
     ]
     .into_iter()
@@ -110,25 +126,23 @@ fn other_batch_files_are_not_node_shims() {
 
 #[test]
 fn npm_shims_start_node_next_to_the_shim_with_the_prompt_intact() {
-    for write_shim in [npm_shim, npm12_shim] {
-        start_node_next_to_the_shim(&write_shim("", CLI));
-    }
+    start_node_next_to_the_shim(&npm_shim("", CLI), ".COM;.EXE;.JS;.CMD");
+    // npm 12's shim drops `.JS` from the `PATHEXT` that node inherits.
+    start_node_next_to_the_shim(&npm12_shim("", CLI), ".COM;.EXE;.CMD");
 }
 
-fn start_node_next_to_the_shim(text: &str) {
+fn start_node_next_to_the_shim(text: &str, node_pathext: &str) {
     let dir = tempfile::tempdir().unwrap();
     let shim = dir.path().join("pi.cmd");
     std::fs::write(&shim, text).unwrap();
     touch(&dir.path().join(native(CLI)));
     touch(&dir.path().join("node.exe"));
     let args = strings(&["--session-id", "x", "--", "first line\r\nsecond & %PATH%"]);
-    let (program, node_args) = direct_command(
-        &shim.to_string_lossy(),
-        args.clone(),
-        &BTreeMap::new(),
-        true,
-    );
+    let mut env = BTreeMap::from([("PATHEXT".to_owned(), ".COM;.EXE;.JS;.CMD".to_owned())]);
+    let (program, node_args) =
+        direct_command(&shim.to_string_lossy(), args.clone(), &mut env, true);
     assert_eq!(program, dir.path().join("node.exe").to_string_lossy());
+    assert_eq!(env["PATHEXT"], node_pathext);
     let script = dir.path().join(native(CLI)).to_string_lossy().into_owned();
     assert_eq!(node_args[0], script);
     assert_eq!(node_args[1..], args[..]);
@@ -150,23 +164,29 @@ fn npm_shims_find_node_on_the_session_path_without_js() {
         ("PATHEXT".to_owned(), ".js;.exe;.cmd".to_owned()),
     ]);
     let shim_text = shim.to_string_lossy().into_owned();
-    let (program, _) = direct_command(&shim_text, Vec::new(), &env, true);
-    assert_eq!(
-        program,
-        dir.path().join("second").join("node.exe").to_string_lossy()
-    );
+    let second_node = dir.path().join("second").join("node.exe");
+    let (program, _) = direct_command(&shim_text, Vec::new(), &mut env.clone(), true);
+    assert_eq!(program, second_node.to_string_lossy());
+    std::fs::write(&shim, npm12_shim("", CLI)).unwrap();
+    let mut node_env = env.clone();
+    let (program, _) = direct_command(&shim_text, Vec::new(), &mut node_env, true);
+    assert_eq!(program, second_node.to_string_lossy());
+    assert_eq!(node_env["PATHEXT"], ".exe;.cmd");
 
-    // A node.cmd or node.vbs comes first, so the shim runs through cmd.exe as before.
-    touch(&dir.path().join("first").join("node.cmd"));
-    touch(&dir.path().join("first").join("node.vbs"));
+    // Another program named node comes first, so the shim runs through cmd.exe as before.
+    for other in ["node.cmd", "node.vbs", "node.test.exe"] {
+        touch(&dir.path().join("first").join(other));
+    }
     let args = strings(&["--", "hi"]);
-    for pathext in [".cmd;.exe", ".vbs;.exe"] {
+    for pathext in [".cmd;.exe", ".vbs;.exe", ".test.exe;.exe"] {
         env.insert("PATHEXT".into(), pathext.into());
+        let mut session_env = env.clone();
         assert_eq!(
-            direct_command(&shim_text, args.clone(), &env, true),
+            direct_command(&shim_text, args.clone(), &mut session_env, true),
             (shim_text.clone(), args.clone()),
             "{pathext}"
         );
+        assert_eq!(session_env, env);
     }
 }
 
@@ -180,17 +200,17 @@ fn other_programs_start_as_given() {
     let args = strings(&["--", "hi"]);
     // The script is missing.
     assert_eq!(
-        direct_command(&shim, args.clone(), &BTreeMap::new(), true),
+        direct_command(&shim, args.clone(), &mut BTreeMap::new(), true),
         (shim.clone(), args.clone())
     );
     touch(&dir.path().join(native(CLI)));
     assert_eq!(
-        direct_command(&shim, args.clone(), &BTreeMap::new(), false),
+        direct_command(&shim, args.clone(), &mut BTreeMap::new(), false),
         (shim.clone(), args.clone())
     );
     let exe = dir.path().join("node.exe").to_string_lossy().into_owned();
     assert_eq!(
-        direct_command(&exe, args.clone(), &BTreeMap::new(), true),
+        direct_command(&exe, args.clone(), &mut BTreeMap::new(), true),
         (exe, args.clone())
     );
     // npm writes only `.cmd` shims.
@@ -198,7 +218,7 @@ fn other_programs_start_as_given() {
     std::fs::write(&bat, npm_shim("", CLI)).unwrap();
     let bat = bat.to_string_lossy().into_owned();
     assert_eq!(
-        direct_command(&bat, args.clone(), &BTreeMap::new(), true),
+        direct_command(&bat, args.clone(), &mut BTreeMap::new(), true),
         (bat, args)
     );
 }
@@ -220,7 +240,7 @@ fn node_gets_a_multi_line_prompt_from_an_npm_shim() {
         "process.stdout.write(JSON.stringify(process.argv.slice(2)))",
     )
     .unwrap();
-    let env: BTreeMap<String, String> = std::env::vars().collect();
+    let mut env: BTreeMap<String, String> = std::env::vars().collect();
     let args = strings(&[
         "--",
         "line one\r\nline \"two\" & %PATH%\n",
@@ -229,7 +249,8 @@ fn node_gets_a_multi_line_prompt_from_an_npm_shim() {
         r"trailing\\",
         "tab\tand space\\",
     ]);
-    let (program, node_args) = direct_command(&shim.to_string_lossy(), args.clone(), &env, true);
+    let (program, node_args) =
+        direct_command(&shim.to_string_lossy(), args.clone(), &mut env, true);
     assert!(
         program.to_ascii_lowercase().ends_with("node.exe"),
         "{program}"
