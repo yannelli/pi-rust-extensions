@@ -7,7 +7,7 @@ use std::io;
 /// The command line that runs `program` with `args`. Batch files run through `cmd`, the path of
 /// cmd.exe.
 pub fn command_line(program: &str, args: &[String], cmd: &str) -> io::Result<String> {
-    if is_batch_file(program) {
+    if super::is_batch_file(program) {
         return Ok(format!(
             "{} {}",
             quote(cmd),
@@ -20,11 +20,6 @@ pub fn command_line(program: &str, args: &[String], cmd: &str) -> io::Result<Str
         line.push_str(&quote(arg));
     }
     Ok(line)
-}
-
-fn is_batch_file(program: &str) -> bool {
-    let lower = program.to_ascii_lowercase();
-    lower.ends_with(".cmd") || lower.ends_with(".bat")
 }
 
 /// The arguments of cmd.exe that run `script` with `args`. cmd.exe removes the outer pair of

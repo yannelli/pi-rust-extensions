@@ -9,6 +9,7 @@ pub(crate) mod handover;
 mod methods;
 mod notify;
 mod session;
+mod shim;
 mod spawn;
 mod streams;
 pub(crate) mod update;

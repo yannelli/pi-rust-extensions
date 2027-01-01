@@ -33,6 +33,17 @@ fn batch_files_run_through_cmd_with_the_command_in_outer_quotes() {
 }
 
 #[test]
+fn batch_files_with_trailing_dots_and_spaces_run_through_cmd() {
+    for program in [r"C:\npm\pi.cmd.", r"C:\npm\pi.bat ", r"C:\npm\pi.CMD. ."] {
+        let line = command_line(program, &strings(&["a&calc"]), "cmd.exe").unwrap();
+        assert!(line.starts_with("cmd.exe /e:ON"), "{program}: {line}");
+        assert!(line.contains(r#""a&calc""#), "{program}: {line}");
+    }
+    assert!(!crate::pty::is_batch_file(r"C:\npm\pi.cmd.exe"));
+    assert!(!crate::pty::is_batch_file(r"C:\npm\pi.exe."));
+}
+
+#[test]
 fn batch_arguments_quote_every_cmd_operator() {
     let line = batch_arguments(r"C:\pi.cmd", &strings(&["a&calc", "x|y", "<in>", "^"])).unwrap();
     assert_eq!(

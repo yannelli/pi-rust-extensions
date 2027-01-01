@@ -270,6 +270,7 @@ Attach connections (`mode: attach`) switch to binary frames after the `hello` an
 - In RPC and ACP mode, output while no client is attached is dropped.
 - An agent whose pi runs without the daemon extension has no state beyond running and ended.
 - Windows has no `ctrl+z` and no desktop notifications.
+- On Windows, npm's `pi.cmd` starts as node with pi's script. Other `.cmd` and `.bat` programs run through cmd.exe, which can't take a prompt with a line break.
 
 ## Tests
 

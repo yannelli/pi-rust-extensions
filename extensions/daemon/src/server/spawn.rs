@@ -154,12 +154,21 @@ fn program_suffixes(program: &str, windows: bool, pathext: Option<&str>) -> Vec<
 
 /// The absolute path of `program`, searched in the session's `PATH` as the session would.
 fn resolve_program(program: &str, env: &BTreeMap<String, String>) -> Result<String, String> {
+    resolve_program_on(program, env, cfg!(windows))
+}
+
+/// [`resolve_program`] with the `PATHEXT` rules of Windows when `windows` is set.
+pub(super) fn resolve_program_on(
+    program: &str,
+    env: &BTreeMap<String, String>,
+    windows: bool,
+) -> Result<String, String> {
     let path = Path::new(program);
     let pathext = env
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("PATHEXT"))
         .map(|(_, v)| v.as_str());
-    let exts = program_suffixes(program, cfg!(windows), pathext);
+    let exts = program_suffixes(program, windows, pathext);
     let candidates = |base: &Path| -> Option<PathBuf> {
         exts.iter()
             .map(|ext| {
@@ -414,9 +423,15 @@ impl Daemon {
                     *term = "xterm-256color".into();
                 }
             }
+            let (program, args) = super::shim::direct_command(
+                &info.program,
+                start_args(info, prompt.as_deref(), first),
+                &env,
+                cfg!(windows),
+            );
             let spec = Spec {
-                program: info.program.clone(),
-                args: start_args(info, prompt.as_deref(), first),
+                program,
+                args,
                 cwd: PathBuf::from(&info.cwd),
                 env,
                 cols: info.cols.max(10),
