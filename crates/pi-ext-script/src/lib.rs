@@ -73,18 +73,19 @@ pub fn run(
     host: &mut dyn Host,
     options: RunOptions<'_>,
 ) -> Result<Json, ScriptError> {
-    let mut machine = interp::Machine::new(options.limits.clone());
+    let session = heap::Session::begin();
+    let mut machine = interp::Machine::new(options.limits.clone(), &session);
     run_on(&mut machine, program, host, options)
 }
 
-/// [`run`] on `machine`, which [`Cx::run`] prepares with the budgets of the calling run.
+/// [`run`] on `machine`, which [`Cx::run`] prepares with the budgets of the calling run. The
+/// caller's heap session must outlive `machine`.
 pub(crate) fn run_on(
     machine: &mut interp::Machine,
     program: &Program,
     host: &mut dyn Host,
     options: RunOptions<'_>,
 ) -> Result<Json, ScriptError> {
-    let _session = heap::Session::begin();
     for (name, value) in &options.globals {
         machine
             .globals

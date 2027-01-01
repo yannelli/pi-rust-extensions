@@ -164,7 +164,8 @@ impl Cx<'_> {
     ) -> Result<crate::Json, ScriptError> {
         let mut limits = options.limits.clone();
         limits.max_steps = limits.max_steps.min(self.m.limits.max_steps);
-        let mut nested = Machine::new(limits);
+        let session = heap::Session::begin();
+        let mut nested = Machine::new(limits, &session);
         nested.stack_base = self.m.stack_base;
         nested.steps = self.m.steps;
         let result = crate::run_on(&mut nested, program, host, options);
@@ -179,7 +180,8 @@ impl Cx<'_> {
 }
 
 impl Machine {
-    pub(crate) fn new(limits: Limits) -> Machine {
+    /// Takes the run's `session` so the builtins it installs are tracked and freed with the run.
+    pub(crate) fn new(limits: Limits, _session: &heap::Session) -> Machine {
         let mut globals = HashMap::new();
         builtins::install(&mut globals);
         Machine {
