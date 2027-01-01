@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.67] - 2027-01-01
+
+### Fixed
+
+- **script:** track builtins in the run's heap session ([6159ad1](https://github.com/yannelli/pi-rust-extensions/commit/6159ad1a26971c15f0313b3701d54ad411d9e60b))
+
 ## [0.5.66] - 2027-01-01
 
 ### Fixed
