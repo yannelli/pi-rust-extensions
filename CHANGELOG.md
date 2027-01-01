@@ -2,6 +2,14 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.66] - 2027-01-01
+
+### Fixed
+
+- **daemon:** match npm 12's node environment ([0460526](https://github.com/yannelli/pi-rust-extensions/commit/0460526cc918377bd162a5e15c219721bcb18765))
+- **daemon:** accept only exact npm shims ([fb3ef38](https://github.com/yannelli/pi-rust-extensions/commit/fb3ef38e5d81ae6c379f39ac42a885199f701581))
+- **daemon:** start node behind npm's pi.cmd ([7b3caee](https://github.com/yannelli/pi-rust-extensions/commit/7b3caee1f62c7732531bf581354aa29c74dc9d6a))
+
 ## [0.5.65] - 2027-01-01
 
 ### Added
