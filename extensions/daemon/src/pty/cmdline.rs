@@ -22,9 +22,11 @@ pub fn command_line(program: &str, args: &[String], cmd: &str) -> io::Result<Str
     Ok(line)
 }
 
+/// Whether Windows runs `program` through cmd.exe. Windows drops trailing dots and spaces from a
+/// file name, so `pi.cmd. ` is a batch file too (CVE-2024-43402).
 fn is_batch_file(program: &str) -> bool {
-    let lower = program.to_ascii_lowercase();
-    lower.ends_with(".cmd") || lower.ends_with(".bat")
+    let name = program.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    name.ends_with(".cmd") || name.ends_with(".bat")
 }
 
 /// The arguments of cmd.exe that run `script` with `args`. cmd.exe removes the outer pair of

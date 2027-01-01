@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(any(windows, test))]
-mod cmdline;
+pub(crate) mod cmdline;
 mod pipes;
 #[cfg(unix)]
 pub mod pump;

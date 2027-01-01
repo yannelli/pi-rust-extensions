@@ -1,4 +1,4 @@
-use super::{batch_arguments, command_line};
+use super::{batch_arguments, command_line, is_batch_file};
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
@@ -30,6 +30,17 @@ fn batch_files_run_through_cmd_with_the_command_in_outer_quotes() {
         line,
         r#"C:\Windows\system32\cmd.exe /e:ON /v:OFF /d /c ""C:\npm\pi.CMD" --mode rpc""#
     );
+}
+
+#[test]
+fn batch_files_with_trailing_dots_and_spaces_run_through_cmd() {
+    for program in [r"C:\npm\pi.cmd.", r"C:\npm\pi.bat ", r"C:\npm\pi.CMD. ."] {
+        let line = command_line(program, &strings(&["a&calc"]), "cmd.exe").unwrap();
+        assert!(line.starts_with("cmd.exe /e:ON"), "{program}: {line}");
+        assert!(line.contains(r#""a&calc""#), "{program}: {line}");
+    }
+    assert!(!is_batch_file(r"C:\npm\pi.cmd.exe"));
+    assert!(!is_batch_file(r"C:\npm\pi.exe."));
 }
 
 #[test]
