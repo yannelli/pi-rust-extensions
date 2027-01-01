@@ -16,7 +16,8 @@ test-util = []
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+# Not the workspace's `full`: extensions built outside this workspace get only these features.
+tokio = { version = "1", features = ["rt-multi-thread", "io-util", "sync", "time", "macros"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
