@@ -80,7 +80,7 @@ Commit with `feat(<name>): ...` or `fix(<name>): ...`. Other commit types start 
 | --- | --- |
 | `external` | Runs `cargo xtask external`, which checks each submodule and gives the version, commit, and build matrix |
 | `checksums` | Records the SHA-256 of the shared archives in a job output before external code runs |
-| `build-external` | Runs `scripts/build-external.sh` for each extension and target |
+| `build-external` | Runs `scripts/build-external.sh` for each extension and target. Each archive holds the binary and the repository's `LICENSE*`, `COPYING*`, `NOTICE*`, `README*`, and `THIRD-PARTY-LICENSES*` files |
 | `index` | Compares the shared archives with the recorded checksums, takes the expected file from each external artifact (`scripts/collect-external.sh`), and writes `index.json` |
 
 - A failed external build stops the release. CI builds each extension on Linux for every pull request.

@@ -29,7 +29,7 @@ cargo "${build[@]}" --release --locked --manifest-path "external/$name/Cargo.tom
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 shopt -s nullglob nocaseglob
-for file in "$source"/{license,licence,copying,notice,readme}*; do
+for file in "$source"/{license,licence,copying,notice,readme,third-party-licenses}*; do
   [ ! -f "$file" ] || cp "$file" "$stage/"
 done
 case "$target" in
