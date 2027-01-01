@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[cfg(any(windows, test))]
-mod cmdline;
+pub(crate) mod cmdline;
 mod pipes;
 #[cfg(unix)]
 pub mod pump;
@@ -27,13 +27,6 @@ pub use unix::adopt as adopt_pty;
 
 #[cfg(unix)]
 pub use unix::exec_main;
-
-/// Whether Windows runs `program` through cmd.exe. Windows drops trailing dots and spaces from a
-/// file name, so `pi.cmd. ` is a batch file too (CVE-2024-43402).
-pub fn is_batch_file(program: &str) -> bool {
-    let name = program.trim_end_matches(['.', ' ']).to_ascii_lowercase();
-    name.ends_with(".cmd") || name.ends_with(".bat")
-}
 
 /// The hidden command that starts a program as the leader of a new terminal session.
 pub const EXEC_COMMAND: &str = "__pty-exec";

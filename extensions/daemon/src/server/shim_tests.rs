@@ -5,7 +5,7 @@ use super::{direct_command, parse_node_shim};
 
 const CLI: &str = r"node_modules\@earendil-works\pi-coding-agent\dist\cli.js";
 
-/// What npm 11 writes for a bin with `#!/usr/bin/env node <flags>`.
+/// What npm 11 (cmd-shim 8) writes for a bin with `#!/usr/bin/env node <flags>`.
 fn npm_shim(flags: &str, target: &str) -> String {
     let head = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\n\
         SETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST \"%dp0%\\node.exe\" (\r\n  \
@@ -14,6 +14,16 @@ fn npm_shim(flags: &str, target: &str) -> String {
     format!(
         "{head}endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\" {flags} \"%dp0%\\{target}\" %*\r\n"
     )
+}
+
+/// What npm 12 (cmd-shim 9.0.2) writes: `PATHEXT` moves to the last line.
+fn npm12_shim(flags: &str, target: &str) -> String {
+    npm_shim(flags, target)
+        .replace("  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n", "")
+        .replace(
+            "title %COMSPEC% & ",
+            "title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & ",
+        )
 }
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -32,17 +42,23 @@ fn native(relative: &str) -> String {
 /// `pi.cmd` as npm 11's cmd-shim 8.0.0 writes it for `dist/cli.js`.
 const WRITTEN_BY_NPM: &str = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@earendil-works\\pi-coding-agent\\dist\\cli.js\" %*\r\n";
 
+/// `pi.cmd` as npm 12's cmd-shim 9.0.2 writes it for `dist/cli.js`.
+const WRITTEN_BY_NPM_12: &str = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & \"%_prog%\"  \"%dp0%\\node_modules\\@earendil-works\\pi-coding-agent\\dist\\cli.js\" %*\r\n";
+
 #[test]
 fn npm_shims_name_their_node_script() {
     assert_eq!(npm_shim("", CLI), WRITTEN_BY_NPM);
-    assert_eq!(
-        parse_node_shim(&npm_shim("", CLI)),
-        Some((Vec::new(), CLI.to_owned()))
-    );
-    assert_eq!(
-        parse_node_shim(&npm_shim("--no-warnings", r"..\pi\cli.js")),
-        Some((strings(&["--no-warnings"]), r"..\pi\cli.js".to_owned()))
-    );
+    assert_eq!(npm12_shim("", CLI), WRITTEN_BY_NPM_12);
+    for shim in [npm_shim, npm12_shim] {
+        assert_eq!(
+            parse_node_shim(&shim("", CLI)),
+            Some((Vec::new(), CLI.to_owned()))
+        );
+        assert_eq!(
+            parse_node_shim(&shim("--no-warnings", r"..\pi\cli.js")),
+            Some((strings(&["--no-warnings"]), r"..\pi\cli.js".to_owned()))
+        );
+    }
     // Line endings that a copy turned into `\n`.
     assert!(parse_node_shim(&npm_shim("", CLI).replace("\r\n", "\n")).is_some());
 }
@@ -58,6 +74,21 @@ fn other_batch_files_are_not_node_shims() {
         "CALL :find_dp0\r\n",
         "CALL :find_dp0\r\n@SET NODE_OPTIONS=--x\r\n",
     );
+    // The CRT reads `--x"%dp0%\cli.js"` as one argument.
+    let no_separator = npm_shim("--x", CLI).replace("--x \"", "--x\"");
+    let positional = npm_shim("other.js", CLI);
+    let both_pathext = npm12_shim("", CLI).replace(
+        "  SET \"_prog=node\"\r\n",
+        "  SET \"_prog=node\"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n",
+    );
+    let targets = [
+        r"C:\evil\cli.js",
+        r"\evil\cli.js",
+        "lib/cli.js",
+        r"lib\cli.js:x",
+        "",
+    ];
+    let targets = targets.map(|target| npm_shim("", target));
     for text in [
         "@echo off\r\n\"%~dp0\\pi.exe\" %*\r\n",
         &extra_line,
@@ -66,16 +97,28 @@ fn other_batch_files_are_not_node_shims() {
         &expanded_flag,
         &other_program,
         &env_vars,
-    ] {
+        &no_separator,
+        &positional,
+        &both_pathext,
+    ]
+    .into_iter()
+    .chain(targets.iter().map(String::as_str))
+    {
         assert_eq!(parse_node_shim(text), None, "{text}");
     }
 }
 
 #[test]
 fn npm_shims_start_node_next_to_the_shim_with_the_prompt_intact() {
+    for write_shim in [npm_shim, npm12_shim] {
+        start_node_next_to_the_shim(&write_shim("", CLI));
+    }
+}
+
+fn start_node_next_to_the_shim(text: &str) {
     let dir = tempfile::tempdir().unwrap();
     let shim = dir.path().join("pi.cmd");
-    std::fs::write(&shim, npm_shim("", CLI)).unwrap();
+    std::fs::write(&shim, text).unwrap();
     touch(&dir.path().join(native(CLI)));
     touch(&dir.path().join("node.exe"));
     let args = strings(&["--session-id", "x", "--", "first line\r\nsecond & %PATH%"]);
@@ -113,14 +156,18 @@ fn npm_shims_find_node_on_the_session_path_without_js() {
         dir.path().join("second").join("node.exe").to_string_lossy()
     );
 
-    // A node.cmd comes first, so the shim runs through cmd.exe as before.
+    // A node.cmd or node.vbs comes first, so the shim runs through cmd.exe as before.
     touch(&dir.path().join("first").join("node.cmd"));
-    env.insert("PATHEXT".into(), ".cmd;.exe".into());
+    touch(&dir.path().join("first").join("node.vbs"));
     let args = strings(&["--", "hi"]);
-    assert_eq!(
-        direct_command(&shim_text, args.clone(), &env, true),
-        (shim_text.clone(), args)
-    );
+    for pathext in [".cmd;.exe", ".vbs;.exe"] {
+        env.insert("PATHEXT".into(), pathext.into());
+        assert_eq!(
+            direct_command(&shim_text, args.clone(), &env, true),
+            (shim_text.clone(), args.clone()),
+            "{pathext}"
+        );
+    }
 }
 
 #[test]
@@ -144,15 +191,25 @@ fn other_programs_start_as_given() {
     let exe = dir.path().join("node.exe").to_string_lossy().into_owned();
     assert_eq!(
         direct_command(&exe, args.clone(), &BTreeMap::new(), true),
-        (exe, args)
+        (exe, args.clone())
+    );
+    // npm writes only `.cmd` shims.
+    let bat = dir.path().join("pi.bat");
+    std::fs::write(&bat, npm_shim("", CLI)).unwrap();
+    let bat = bat.to_string_lossy().into_owned();
+    assert_eq!(
+        direct_command(&bat, args.clone(), &BTreeMap::new(), true),
+        (bat, args)
     );
 }
 
-/// Runs a real npm shim target with node, so Windows itself checks that the prompt arrives as
-/// one argument.
+/// Runs a real npm shim target with node on the command line ConPTY gets, so Windows itself
+/// checks that each argument arrives intact.
 #[cfg(windows)]
 #[test]
 fn node_gets_a_multi_line_prompt_from_an_npm_shim() {
+    use std::os::windows::process::CommandExt;
+
     let dir = tempfile::tempdir().unwrap();
     let shim = dir.path().join("pi.cmd");
     std::fs::write(&shim, npm_shim("", r"lib\cli.js")).unwrap();
@@ -164,14 +221,25 @@ fn node_gets_a_multi_line_prompt_from_an_npm_shim() {
     )
     .unwrap();
     let env: BTreeMap<String, String> = std::env::vars().collect();
-    let args = strings(&["--", "line one\r\nline \"two\" & %PATH%\n"]);
+    let args = strings(&[
+        "--",
+        "line one\r\nline \"two\" & %PATH%\n",
+        "",
+        r#"a\\"b"#,
+        r"trailing\\",
+        "tab\tand space\\",
+    ]);
     let (program, node_args) = direct_command(&shim.to_string_lossy(), args.clone(), &env, true);
     assert!(
         program.to_ascii_lowercase().ends_with("node.exe"),
         "{program}"
     );
+    let cmdline = crate::pty::cmdline::command_line;
+    let line = cmdline(&program, &node_args, "cmd.exe").unwrap();
+    let head = cmdline(&program, &[], "cmd.exe").unwrap();
+    let tail = line.strip_prefix(&head).unwrap().strip_prefix(' ').unwrap();
     let output = std::process::Command::new(&program)
-        .args(&node_args)
+        .raw_arg(tail)
         .output()
         .unwrap();
     let printed: Vec<String> = serde_json::from_slice(&output.stdout).unwrap();

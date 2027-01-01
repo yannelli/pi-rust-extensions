@@ -1,4 +1,4 @@
-use super::{batch_arguments, command_line};
+use super::{batch_arguments, command_line, is_batch_file};
 
 fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_owned()).collect()
@@ -39,8 +39,8 @@ fn batch_files_with_trailing_dots_and_spaces_run_through_cmd() {
         assert!(line.starts_with("cmd.exe /e:ON"), "{program}: {line}");
         assert!(line.contains(r#""a&calc""#), "{program}: {line}");
     }
-    assert!(!crate::pty::is_batch_file(r"C:\npm\pi.cmd.exe"));
-    assert!(!crate::pty::is_batch_file(r"C:\npm\pi.exe."));
+    assert!(!is_batch_file(r"C:\npm\pi.cmd.exe"));
+    assert!(!is_batch_file(r"C:\npm\pi.exe."));
 }
 
 #[test]
