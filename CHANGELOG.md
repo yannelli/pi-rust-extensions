@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.64] - 2026-12-31
+
+### Changed
+
+- **sdk:** narrow tokio features ([300f28b](https://github.com/yannelli/pi-rust-extensions/commit/300f28b397131bffd45c51fafa7264e64d0d62eb))
+
 ## [0.5.63] - 2026-12-31
 
 ### Fixed

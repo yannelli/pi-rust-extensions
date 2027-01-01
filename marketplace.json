@@ -11,7 +11,7 @@
       "name": "ask-user-question",
       "displayName": "Ask User Question",
       "description": "Tabbed questionnaire tool (ask_user_question) for structured answers from the user.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "ask-user-question"
       ],
@@ -33,7 +33,7 @@
       "name": "background-tasks",
       "displayName": "Background Tasks",
       "description": "Durable background shell jobs with output and task management.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "background-tasks"
       ],
@@ -57,7 +57,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Chrome",
       "description": "Control Chrome through the DevTools Protocol with session authorization.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "chrome"
       ],
@@ -79,7 +79,7 @@
       "name": "claude-marketplace",
       "displayName": "Claude Marketplace",
       "description": "Add Claude Code plugin marketplaces and install their commands, skills, agents, hooks, MCP servers, output styles, bin executables, and user config into pi.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "claude-marketplace"
       ],
@@ -103,7 +103,7 @@
       "name": "compact-tui",
       "displayName": "Compact TUI",
       "description": "Compact animated tool rows for the built-in tools, a working indicator that names each step, a busy title, and a summary after each run.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "compact-tui"
       ],
@@ -117,7 +117,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Computer Use",
       "description": "Observe desktop windows and send keyboard and pointer input.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "computer-use"
       ],
@@ -140,7 +140,7 @@
       "name": "context-include",
       "displayName": "Context Include",
       "description": "Expand @path.md lines in AGENTS.md context files into an extra system prompt section.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "context-include"
       ],
@@ -162,7 +162,7 @@
       "name": "daemon",
       "displayName": "Daemon",
       "description": "Agents that keep working in the background when a terminal closes or SSH drops. Show them all with `pi agents` or the left arrow key, start them with `pi --bg`, open one from any terminal, and keep Paseo and ACP editor sessions running across reconnects.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "daemon"
       ],
@@ -269,7 +269,7 @@
       "name": "deferred",
       "displayName": "Deferred",
       "description": "Deferred loading, name-only listing, and disabling of tools, MCP tools, skills, context files, and prompt sections, with a deferred_search tool that loads them on demand.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "deferred"
       ],
@@ -282,7 +282,7 @@
       "name": "goal",
       "displayName": "Goal",
       "description": "Persistent goals, task trees, autonomous continuation, and completion audits.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "goal"
       ],
@@ -306,7 +306,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Hooks",
       "description": "Run Claude Code and Codex hooks (PreToolUse, PostToolUse, Stop, and more) from pi, with per-hook trust.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "hooks"
       ],
@@ -321,7 +321,7 @@
       "name": "hybrid-router",
       "displayName": "Hybrid Router",
       "description": "The hybrid/auto virtual model: a local model's classifier sends simple prompts to the local model and the others to a remote model, and a busy machine sends prompts to the remote model. Set it up with /hybrid.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "hybrid-router"
       ],
@@ -335,7 +335,7 @@
       "name": "iterm2",
       "displayName": "iTerm2",
       "description": "iTerm2 integration: tab color follows the agent state with themes and per-state colors (/iterm2), session badge, status bar user variables, attention requests, and /terminal-setup.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "iterm2"
       ],
@@ -348,7 +348,7 @@
       "name": "lens",
       "displayName": "Lens",
       "description": "Post-write formatters, linters, type checks, LSP diagnostics and a read-before-edit guard.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "lens"
       ],
@@ -373,7 +373,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Ollama",
       "description": "Discovers models from a local Ollama, registers the ollama provider, and manages models with /ollama.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "ollama"
       ],
@@ -388,7 +388,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Permissions",
       "description": "Allow, ask, and deny rules for pi tool calls, loaded from Claude Code settings, Codex rules files, and pi's own rules, with /permissions to pick sources and scope.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "permissions"
       ],
@@ -403,7 +403,7 @@
       "name": "plan-mode",
       "displayName": "Plan Mode",
       "description": "Codex-like read-only /plan mode: explore, ask structured questions, and approve a complete plan before pi edits files.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "plan-mode"
       ],
@@ -428,7 +428,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Recap",
       "description": "Recaps that keep the latest state of the work in view after background runs and long work: the agent leaves one with the recap tool, or a model or the session writes one. A chat card and an optional widget in the TUI, and a message in Paseo, Zed, and other RPC and ACP clients.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "recap"
       ],
@@ -470,7 +470,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "RTK",
       "description": "Rewrite or suggest bash commands with RTK, compact noisy results, and check session savings with /rtk.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "rtk"
       ],
@@ -494,7 +494,7 @@
       "name": "ssh",
       "displayName": "SSH",
       "description": "Reusable SSH profiles, shared connections, remote tools, and remote bash mode.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "ssh"
       ],
@@ -508,7 +508,7 @@
       "name": "simple-goal",
       "displayName": "Simple Goal",
       "description": "One objective that keeps the agent working until a configurable evaluator agrees it is done.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "simple-goal"
       ],
@@ -521,7 +521,7 @@
       "name": "statusline",
       "displayName": "Status line",
       "description": "Custom footer with live thinking levels, Fast Mode, usage limits, and a /statusline editor. Supports command scripts and Claude Code, Cursor, and Codex layouts.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "statusline"
       ],
@@ -534,7 +534,7 @@
       "name": "subagents",
       "displayName": "Subagents",
       "description": "Delegate tasks to child pi agents in the foreground, background, or in parallel, with steering, resume, worktrees, schedules, scripted workflows, @ mentions, a fleet view, and a live observer.",
-      "version": "0.5.63",
+      "version": "0.5.64",
       "args": [
         "subagents"
       ],
@@ -558,7 +558,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Timers",
       "description": "Sleep, heartbeat watchdogs, and scheduled prompts that wake the agent.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "timers"
       ],
@@ -571,7 +571,7 @@
       "name": "todo",
       "displayName": "Todo",
       "description": "Phased todo plans with dependencies, per-subagent scopes, a widget above the editor, and /todos.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "todo"
       ],
@@ -593,7 +593,7 @@
       "name": "todo-tree",
       "displayName": "Todo Tree",
       "description": "Nested todos, scoped delegation, comments, progress and settings in /todo-tree, with an optional replacement for todo.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "todo-tree"
       ],
@@ -608,7 +608,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Tool Results",
       "description": "Shrinks tool results before the model reads them: terminal cleanup, JSON to TOON or tables, and large results stored behind tool_result_get, with per-tool rules and /tool-results.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "tool-results"
       ],
@@ -622,7 +622,7 @@
       "name": "turn-stats",
       "displayName": "Turn Stats",
       "description": "View speed, time to first token, stalls, token usage, and cost per turn or run. Export session data as JSONL.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "turn-stats"
       ],
@@ -636,7 +636,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "TypeSafe",
       "description": "Structured TypeSafe judgments with session controls and usage limits.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "typesafe"
       ],
@@ -661,7 +661,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Web Search",
       "description": "Search the web and read URLs with model-native and search providers.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "web-search"
       ],
@@ -684,7 +684,7 @@
       "name": "workflows",
       "displayName": "Workflows",
       "description": "Fixed and dynamic multi-agent workflows with per-step models, tools, skills, MCP servers, subagent rules, and env; waits, loops, goals, and approvals; a TUI editor, the workflow tool, and skills.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "workflows"
       ],
@@ -700,7 +700,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "ZenTUI",
       "description": "Configure the footer, editor, working line, and tool display with /zentui.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "zentui"
       ],
@@ -724,7 +724,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Compactor",
       "description": "Zero-LLM structured compaction summaries or LLM summaries with an active-work header, plus session recall and context budget tools.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "compactor"
       ],
@@ -748,7 +748,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Observational Memory",
       "description": "Records observations and reflections during a session, uses them as the compaction summary, and adds a recall tool.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "observational-memory"
       ],
@@ -772,7 +772,7 @@
       "binary": "pi-rust-ext-extra",
       "displayName": "Subscription Router",
       "description": "Several ChatGPT Codex and Anthropic subscription accounts behind one provider, picked per request (manual, fill, threshold, or balance), with failover, Codex usage resets, fallback to other providers, and router/<profile> virtual models.",
-      "version": "0.5.57",
+      "version": "0.5.64",
       "args": [
         "subscription-router"
       ],
