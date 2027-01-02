@@ -2,6 +2,12 @@
 
 All notable changes to pi-rust-extensions are documented here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, breaking changes bump the minor version.
 
+## [0.5.68] - 2027-01-01
+
+### Fixed
+
+- **script:** charge arrays once and fail on oversized host arguments ([a3ffe17](https://github.com/yannelli/pi-rust-extensions/commit/a3ffe17926cdd7d45b46971694f569aebea513d6))
+
 ## [0.5.67] - 2027-01-01
 
 ### Fixed
