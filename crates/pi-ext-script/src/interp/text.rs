@@ -4,13 +4,9 @@
 
 use super::{Machine, R};
 use crate::error::Pos;
-use crate::numfmt::number_to_string;
+use crate::numfmt::{number_to_string, string_to_number};
 use crate::value::{Class, FuncKind, Val};
 use std::rc::Rc;
-
-/// Budget of conversions without a run's limits, as comparisons and property keys: the default
-/// `max_string_bytes`.
-const DEFAULT_MAX_TEXT: usize = 4 * 1024 * 1024;
 
 const MAX_JOIN_DEPTH: usize = 64;
 
@@ -37,19 +33,6 @@ impl TextBudget {
 
     fn visits_used(&self) -> usize {
         self.max_visits - self.visits_left
-    }
-}
-
-/// `v` as text, as `String(v)` gives it. Past the default budget the text is cut short: callers
-/// that keep the text use [`Machine::text`], which fails instead.
-pub(crate) fn to_string(v: &Val) -> Rc<str> {
-    match v {
-        Val::Str(s) => s.clone(),
-        other => {
-            let mut out = String::new();
-            let _ = write_text(other, &mut out, &mut TextBudget::new(DEFAULT_MAX_TEXT));
-            Rc::from(out)
-        }
     }
 }
 
@@ -106,8 +89,8 @@ fn write(
             }
             Class::Error => {
                 let props = o.props.borrow();
-                let name = flat_text(props.get("name"), "Error");
-                let message = flat_text(props.get("message"), "");
+                let name = error_field(props.get("name"), "Error");
+                let message = error_field(props.get("message"), "");
                 out.push_str(&name);
                 if !message.is_empty() {
                     out.push_str(": ");
@@ -130,13 +113,72 @@ fn write(
     Ok(())
 }
 
-/// Text of an error field without recursing into containers (fields may point back at the error).
-pub(crate) fn flat_text(v: Option<&Val>, default: &str) -> String {
+/// Text of `v` without recursing into arrays and objects, which read as `[object Object]`. Text
+/// of an array or object goes through [`Machine::text`], which charges steps and fails past
+/// `max_string_bytes`.
+pub(crate) fn flat_text(v: &Val) -> Rc<str> {
     match v {
-        None => default.to_string(),
-        Some(Val::Arr(_) | Val::Obj(_)) => "[object Object]".to_string(),
-        Some(other) => to_string(other).to_string(),
+        Val::Str(s) => s.clone(),
+        Val::Arr(_) | Val::Obj(_) => Rc::from("[object Object]"),
+        other => {
+            let mut out = String::new();
+            let _ = write_text(other, &mut out, &mut TextBudget::new(usize::MAX));
+            Rc::from(out)
+        }
     }
+}
+
+/// `Number(v)`.
+pub(crate) fn to_number(v: &Val) -> f64 {
+    match v {
+        Val::Undefined | Val::Func(_) => f64::NAN,
+        Val::Null => 0.0,
+        Val::Bool(b) => f64::from(u8::from(*b)),
+        Val::Num(n) => *n,
+        Val::Str(s) => string_to_number(s),
+        Val::Arr(_) => joined_number(v, &mut Vec::new()),
+        Val::Obj(o) => match &o.class {
+            // `name: message` holds a colon, which no number does.
+            Class::Error => {
+                let props = o.props.borrow();
+                if error_field(props.get("message"), "").is_empty() {
+                    string_to_number(&error_field(props.get("name"), "Error"))
+                } else {
+                    f64::NAN
+                }
+            }
+            Class::Plain | Class::Regex(_) => f64::NAN,
+        },
+    }
+}
+
+/// The number that `v` reads as once [`write_text`] writes it inside an array. An array with two
+/// or more items writes a comma, which no number holds, so no text is needed: only a chain of
+/// single items is followed.
+fn joined_number(v: &Val, seen: &mut Vec<usize>) -> f64 {
+    match v {
+        Val::Undefined | Val::Null => 0.0,
+        Val::Bool(_) => f64::NAN,
+        // Text drops the sign of -0.
+        Val::Num(n) => n + 0.0,
+        Val::Arr(a) => {
+            let id = Rc::as_ptr(a) as usize;
+            if seen.contains(&id) || seen.len() >= MAX_JOIN_DEPTH {
+                return 0.0;
+            }
+            seen.push(id);
+            match a.items.borrow().as_slice() {
+                [] => 0.0,
+                [item] => joined_number(item, seen),
+                _ => f64::NAN,
+            }
+        }
+        other => to_number(other),
+    }
+}
+
+fn error_field(v: Option<&Val>, default: &str) -> Rc<str> {
+    v.map_or_else(|| Rc::from(default), flat_text)
 }
 
 impl Machine {
@@ -155,7 +197,7 @@ impl Machine {
         Ok(Rc::from(out))
     }
 
-    /// The primitive of `v`, as [`super::ops::to_primitive`], within the text limit.
+    /// The primitive of `v`: arrays, objects and functions become text within the text limit.
     pub(crate) fn primitive(&mut self, v: &Val, pos: Pos) -> R<Val> {
         match v {
             Val::Arr(_) | Val::Obj(_) | Val::Func(_) => Ok(Val::Str(self.text(v, pos)?)),
@@ -163,8 +205,11 @@ impl Machine {
         }
     }
 
-    /// `v` as a number, within the text limit for arrays and objects.
-    pub(crate) fn number(&mut self, v: &Val, pos: Pos) -> R<f64> {
-        Ok(super::ops::to_number(&self.primitive(v, pos)?))
+    /// `v` as a property key. Keys built from arrays and objects cost what [`Machine::text`] costs.
+    pub(crate) fn key(&mut self, v: &Val, pos: Pos) -> R<Rc<str>> {
+        match v {
+            Val::Num(n) => Ok(Rc::from(number_to_string(*n))),
+            other => self.text(other, pos),
+        }
     }
 }

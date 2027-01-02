@@ -4,7 +4,7 @@ use super::regexp::{all_matches, captures, match_array, regex_of, replace, split
 use super::{arg, relative_index, to_integer};
 use crate::Host;
 use crate::error::Pos;
-use crate::interp::ops::{to_number, to_string};
+use crate::interp::ops::to_number;
 use crate::interp::props::char_count;
 use crate::interp::{Machine, R};
 use crate::regex::Regex;
@@ -106,7 +106,6 @@ pub(super) fn call(
     let a0 = arg(&args, 0);
     let a1 = arg(&args, 1);
     let len = || char_count(s);
-    let text = |v: &Val| to_string(v);
     Ok(match name {
         "slice" => {
             let n = len();
@@ -144,26 +143,26 @@ pub(super) fn call(
         "trimEnd" => Val::string(s.trim_end_matches(crate::numfmt::is_js_space)),
         "toUpperCase" => return m.make_str(s.to_uppercase(), pos),
         "toLowerCase" => return m.make_str(s.to_lowercase(), pos),
-        "includes" => {
-            Val::Bool(s[byte_at(s, relative_index(&a1, len(), 0))..].contains(text(&a0).as_ref()))
-        }
+        "includes" => Val::Bool(
+            s[byte_at(s, relative_index(&a1, len(), 0))..].contains(m.text(&a0, pos)?.as_ref()),
+        ),
         "startsWith" => Val::Bool(
-            s[byte_at(s, relative_index(&a1, len(), 0))..].starts_with(text(&a0).as_ref()),
+            s[byte_at(s, relative_index(&a1, len(), 0))..].starts_with(m.text(&a0, pos)?.as_ref()),
         ),
         "endsWith" => {
             let end = relative_index(&a1, len(), len());
-            Val::Bool(s[..byte_at(s, end)].ends_with(text(&a0).as_ref()))
+            Val::Bool(s[..byte_at(s, end)].ends_with(m.text(&a0, pos)?.as_ref()))
         }
         "indexOf" => {
             let from = byte_at(s, relative_index(&a1, len(), 0));
             Val::Num(
                 s[from..]
-                    .find(text(&a0).as_ref())
+                    .find(m.text(&a0, pos)?.as_ref())
                     .map_or(-1.0, |i| char_index(s, from + i) as f64),
             )
         }
         "lastIndexOf" => Val::Num(
-            s.rfind(text(&a0).as_ref())
+            s.rfind(m.text(&a0, pos)?.as_ref())
                 .map_or(-1.0, |i| char_index(s, i) as f64),
         ),
         "replace" => return replace(m, h, s, &a0, &a1, false, pos),
@@ -219,7 +218,7 @@ pub(super) fn call(
                     let source = if matches!(a0, Val::Undefined) {
                         Rc::from("(?:)")
                     } else {
-                        text(&a0)
+                        m.text(&a0, pos)?
                     };
                     let flags = if name == "matchAll" { "g" } else { "" };
                     Rc::new(
@@ -258,14 +257,14 @@ pub(super) fn call(
         "concat" => {
             let mut out = s.to_string();
             for a in &args {
-                out.push_str(&to_string(a));
+                out.push_str(&m.text(a, pos)?);
                 if out.len() > m.limits.max_string_bytes {
                     return Err(m.limit("string too long", pos));
                 }
             }
             return m.make_str(out, pos);
         }
-        "localeCompare" => Val::Num(match s.as_ref().cmp(text(&a0).as_ref()) {
+        "localeCompare" => Val::Num(match s.as_ref().cmp(m.text(&a0, pos)?.as_ref()) {
             std::cmp::Ordering::Less => -1.0,
             std::cmp::Ordering::Equal => 0.0,
             std::cmp::Ordering::Greater => 1.0,

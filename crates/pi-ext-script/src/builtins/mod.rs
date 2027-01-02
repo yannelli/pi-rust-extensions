@@ -8,7 +8,7 @@ mod string;
 
 use crate::Host;
 use crate::error::Pos;
-use crate::interp::ops::{to_number, to_string};
+use crate::interp::ops::{flat_text, to_number};
 use crate::interp::{Machine, R};
 use crate::numfmt;
 use crate::value::{Class, FuncKind, Props, Val};
@@ -228,7 +228,7 @@ pub(crate) fn is_instance(n: Native, v: &Val) -> bool {
                 && o.props
                     .borrow()
                     .get("name")
-                    .is_some_and(|name| to_string(name).as_ref() == t.name())
+                    .is_some_and(|name| flat_text(name).as_ref() == t.name())
         }
         (Native::Array, Val::Arr(_)) => true,
         (Native::Object, Val::Arr(_) | Val::Obj(_) | Val::Func(_)) => true,
@@ -320,16 +320,16 @@ pub(crate) fn call_method(
             }
             _ => Ok(recv.clone()),
         },
-        Val::Bool(_) if name == "toString" => Ok(Val::Str(to_string(recv))),
+        Val::Bool(_) if name == "toString" => Ok(Val::Str(flat_text(recv))),
         Val::Obj(o) => match (name, &o.class) {
             ("hasOwnProperty", _) => {
-                let key = crate::interp::ops::property_key(&arg(&args, 0));
+                let key = m.key(&arg(&args, 0), pos)?;
                 Ok(Val::Bool(o.props.borrow().contains(&key)))
             }
             ("test" | "exec", Class::Regex(re)) => {
                 regexp::regex_method(m, re, name, &arg(&args, 0), pos)
             }
-            _ => Ok(Val::Str(to_string(recv))),
+            _ => Ok(Val::Str(m.text(recv, pos)?)),
         },
         _ => Ok(recv.clone()),
     }

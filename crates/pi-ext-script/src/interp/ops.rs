@@ -1,26 +1,12 @@
 //! Type conversions and operator semantics.
 
-use super::text::flat_text;
-pub(crate) use super::text::to_string;
+pub(crate) use super::text::{flat_text, to_number};
 use super::{Machine, R};
 use crate::ast::BinOp;
 use crate::error::Pos;
-use crate::numfmt::{number_to_string, string_to_number};
 use crate::value::{FuncKind, Val};
 use std::cmp::Ordering;
 use std::rc::Rc;
-
-pub(crate) fn to_number(v: &Val) -> f64 {
-    match v {
-        Val::Undefined => f64::NAN,
-        Val::Null => 0.0,
-        Val::Bool(b) => f64::from(u8::from(*b)),
-        Val::Num(n) => *n,
-        Val::Str(s) => string_to_number(s),
-        Val::Arr(_) | Val::Obj(_) => string_to_number(&to_string(v)),
-        Val::Func(_) => f64::NAN,
-    }
-}
 
 /// Short description of a value for error messages.
 pub(crate) fn describe(v: &Val) -> String {
@@ -31,7 +17,7 @@ pub(crate) fn describe(v: &Val) -> String {
         }
         Val::Arr(_) => "array".into(),
         Val::Obj(_) => "object".into(),
-        other => to_string(other).to_string(),
+        other => flat_text(other).to_string(),
     }
 }
 
@@ -40,32 +26,17 @@ pub(crate) fn message_of(v: &Val) -> String {
     match v {
         Val::Obj(o) => {
             if let Some(m) = o.props.borrow().get("message") {
-                return flat_text(Some(m), "");
+                return flat_text(m).to_string();
             }
             v.to_json().to_string()
         }
         Val::Arr(_) => v.to_json().to_string(),
-        other => to_string(other).to_string(),
+        other => flat_text(other).to_string(),
     }
 }
 
 fn is_object(v: &Val) -> bool {
     matches!(v, Val::Arr(_) | Val::Obj(_) | Val::Func(_))
-}
-
-pub(crate) fn to_primitive(v: &Val) -> Val {
-    match v {
-        Val::Arr(_) | Val::Obj(_) | Val::Func(_) => Val::Str(to_string(v)),
-        other => other.clone(),
-    }
-}
-
-pub(crate) fn property_key(v: &Val) -> Rc<str> {
-    match v {
-        Val::Str(s) => s.clone(),
-        Val::Num(n) => Rc::from(number_to_string(*n)),
-        other => to_string(other),
-    }
 }
 
 /// Array index for a numeric value, if it is a non-negative integer.
@@ -110,28 +81,23 @@ pub(crate) fn same_value_zero(a: &Val, b: &Val) -> bool {
     }
 }
 
-pub(crate) fn loose_eq(a: &Val, b: &Val) -> bool {
+/// `==` once [`Machine::binary`] has turned an object compared with a primitive into text.
+fn loose_eq(a: &Val, b: &Val) -> bool {
     match (a, b) {
         (x, y) if x.is_nullish() || y.is_nullish() => x.is_nullish() && y.is_nullish(),
         (Val::Num(x), Val::Str(_)) => *x == to_number(b),
         (Val::Str(_), Val::Num(y)) => to_number(a) == *y,
         (Val::Bool(_), _) => loose_eq(&Val::Num(to_number(a)), b),
         (_, Val::Bool(_)) => loose_eq(a, &Val::Num(to_number(b))),
-        (Val::Arr(_) | Val::Obj(_) | Val::Func(_), Val::Num(_) | Val::Str(_)) => {
-            loose_eq(&to_primitive(a), b)
-        }
-        (Val::Num(_) | Val::Str(_), Val::Arr(_) | Val::Obj(_) | Val::Func(_)) => {
-            loose_eq(a, &to_primitive(b))
-        }
         _ => strict_eq(a, b),
     }
 }
 
-pub(crate) fn compare(a: &Val, b: &Val) -> Option<Ordering> {
-    let (pa, pb) = (to_primitive(a), to_primitive(b));
-    match (&pa, &pb) {
+/// `<` and friends on primitives; [`Machine::binary`] turns objects into text first.
+fn compare(a: &Val, b: &Val) -> Option<Ordering> {
+    match (a, b) {
         (Val::Str(x), Val::Str(y)) => Some(x.cmp(y)),
-        _ => to_number(&pa).partial_cmp(&to_number(&pb)),
+        _ => to_number(a).partial_cmp(&to_number(b)),
     }
 }
 
@@ -173,7 +139,7 @@ impl Machine {
         }
         let (pa, pb) = (self.primitive(a, pos)?, self.primitive(b, pos)?);
         if matches!(pa, Val::Str(_)) || matches!(pb, Val::Str(_)) {
-            let (sa, sb) = (to_string(&pa), to_string(&pb));
+            let (sa, sb) = (flat_text(&pa), flat_text(&pb));
             let mut s = String::with_capacity(sa.len() + sb.len());
             s.push_str(&sa);
             s.push_str(&sb);
@@ -217,7 +183,7 @@ impl Machine {
             BinOp::InstanceOf => Val::Bool(self.instance_of(a, b, pos)?),
             _ => match (a, b) {
                 (Val::Num(x), Val::Num(y)) => Val::Num(arith(op, *x, *y)),
-                _ => Val::Num(arith(op, self.number(a, pos)?, self.number(b, pos)?)),
+                _ => Val::Num(arith(op, to_number(a), to_number(b))),
             },
         })
     }

@@ -3,7 +3,7 @@
 use super::{MathFn, Native, arg, to_integer};
 use crate::Host;
 use crate::error::Pos;
-use crate::interp::ops::{describe, property_key, to_number, to_string};
+use crate::interp::ops::{describe, to_number};
 use crate::interp::props::own_keys;
 use crate::interp::{Machine, R};
 use crate::numfmt;
@@ -109,7 +109,7 @@ pub(super) fn call(
             let message = if a0.is_nullish() {
                 Rc::from("")
             } else {
-                to_string(&a0)
+                m.text(&a0, pos)?
             };
             Machine::error_value(t.name(), &message)
         }
@@ -150,9 +150,9 @@ pub(super) fn call(
                 Val::Undefined => 0,
                 r => to_integer(&r) as i64,
             };
-            Val::Num(numfmt::parse_int(&to_string(&a0), radix))
+            Val::Num(numfmt::parse_int(&m.text(&a0, pos)?, radix))
         }
-        Native::ParseFloat => Val::Num(numfmt::parse_float(&to_string(&a0))),
+        Native::ParseFloat => Val::Num(numfmt::parse_float(&m.text(&a0, pos)?)),
         Native::NumberIsInteger => {
             Val::Bool(matches!(a0, Val::Num(x) if x.is_finite() && x.fract() == 0.0))
         }
@@ -202,7 +202,7 @@ pub(super) fn call(
             for entry in m.iterate(&a0, pos)? {
                 let key = m.get_prop(&entry, &Val::Num(0.0), pos)?;
                 let value = m.get_prop(&entry, &Val::Num(1.0), pos)?;
-                props.set(property_key(&key), value);
+                props.set(m.key(&key, pos)?, value);
                 m.check_items(props.len(), pos)?;
             }
             Val::new_object(props, Class::Plain)

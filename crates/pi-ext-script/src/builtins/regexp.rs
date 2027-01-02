@@ -3,7 +3,7 @@
 use super::string::char_index;
 use crate::Host;
 use crate::error::Pos;
-use crate::interp::ops::{to_number, to_string};
+use crate::interp::ops::to_number;
 use crate::interp::props::char_count;
 use crate::interp::{Machine, R};
 use crate::regex::{Captures, Regex};
@@ -67,7 +67,7 @@ pub(super) fn regex_method(
     input: &Val,
     pos: Pos,
 ) -> R<Val> {
-    let s = to_string(input);
+    let s = m.text(input, pos)?;
     let caps = captures(m, re, &s, 0, pos)?;
     Ok(match (name, caps) {
         ("test", c) => Val::Bool(c.is_some()),
@@ -130,7 +130,7 @@ pub(super) fn replace(
             }
         }
         None => {
-            let needle = to_string(pattern);
+            let needle = m.text(pattern, pos)?;
             m.charge(s.len() as u64 / 64, pos)?;
             let mut hits = Vec::new();
             let mut at = 0;
@@ -151,6 +151,11 @@ pub(super) fn replace(
             hits
         }
     };
+    let template = if replacement.is_callable() {
+        None
+    } else {
+        Some(m.text(replacement, pos)?)
+    };
     let mut out = String::new();
     let mut last = 0;
     for caps in &found {
@@ -158,7 +163,9 @@ pub(super) fn replace(
             continue;
         };
         out.push_str(&s[last..start]);
-        let piece = if replacement.is_callable() {
+        let piece = if let Some(template) = &template {
+            expand(template, s, caps)
+        } else {
             let mut call_args: Vec<Val> = caps
                 .iter()
                 .map(|c| c.map_or(Val::Undefined, |(a, b)| Val::string(&s[a..b])))
@@ -167,8 +174,6 @@ pub(super) fn replace(
             call_args.push(Val::Str(s.clone()));
             let piece = m.call_function(h, replacement, call_args, pos)?;
             m.text(&piece, pos)?.to_string()
-        } else {
-            expand(&to_string(replacement), s, caps)
         };
         out.push_str(&piece);
         if out.len() > m.limits.max_string_bytes {
@@ -226,7 +231,7 @@ pub(super) fn split(m: &mut Machine, s: &str, sep: &Val, limit: &Val, pos: Pos) 
     } else if matches!(sep, Val::Undefined) {
         out.push(Val::string(s));
     } else {
-        let sep = to_string(sep);
+        let sep = m.text(sep, pos)?;
         if sep.is_empty() {
             m.check_items(char_count(s), pos)?;
             out.extend(s.chars().map(|c| Val::string(c.encode_utf8(&mut [0u8; 4]))));

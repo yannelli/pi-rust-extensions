@@ -1,6 +1,6 @@
 //! Expression evaluation.
 
-use super::ops::property_key;
+use super::ops::to_number;
 use super::props::own_keys;
 use super::{Exc, Machine, R, Scope};
 use crate::Host;
@@ -243,8 +243,9 @@ impl Machine {
             match prop {
                 Prop::Init(key, value) => {
                     let k = self.prop_key(h, env, key)?;
+                    let k = self.key(&k, pos)?;
                     let v = self.eval(h, env, value)?;
-                    out.set(property_key(&k), v);
+                    out.set(k, v);
                 }
                 Prop::Shorthand(name, None) => {
                     let v = self.read_ident(env, name, pos)?;
@@ -303,11 +304,9 @@ impl Machine {
                 let v = self.eval(h, env, arg)?;
                 Ok(match op {
                     UnOp::Not => Val::Bool(!v.truthy()),
-                    UnOp::Neg => Val::Num(-self.number(&v, pos)?),
-                    UnOp::Plus => Val::Num(self.number(&v, pos)?),
-                    UnOp::BitNot => {
-                        Val::Num(f64::from(!super::ops::to_int32(self.number(&v, pos)?)))
-                    }
+                    UnOp::Neg => Val::Num(-to_number(&v)),
+                    UnOp::Plus => Val::Num(to_number(&v)),
+                    UnOp::BitNot => Val::Num(f64::from(!super::ops::to_int32(to_number(&v)))),
                     _ => Val::Undefined,
                 })
             }
