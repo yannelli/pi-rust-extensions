@@ -129,6 +129,14 @@ fn large_values_within_the_limits_still_work() {
     );
 }
 
+#[test]
+fn arrays_of_large_arrays_fit_the_result_limit() {
+    let src = "let a = []; for (let i = 0; i < 150000; i++) a.push(i); return [a, a.slice()]";
+    let result = ok(src);
+    assert_eq!(result[0].as_array().map(Vec::len), Some(150_000));
+    assert_eq!(result[1][149_999], json!(149_999));
+}
+
 /// Runs `nest()` as a nested run of `src`, up to `max` levels, as the workflow host runs a nested
 /// `workflow()`.
 struct Nest {

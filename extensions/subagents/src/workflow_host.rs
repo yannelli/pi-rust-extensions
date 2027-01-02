@@ -35,8 +35,8 @@ pub struct WorkflowHost {
     pub name: String,
 }
 
-fn arg(args: &[Val], i: usize) -> Json {
-    args.get(i).map(Val::to_json).unwrap_or(Json::Null)
+fn arg(args: &[Val], i: usize, cx: &Cx<'_>) -> Result<Json, ScriptError> {
+    args.get(i).map_or(Ok(Json::Null), |v| cx.to_json(v))
 }
 
 fn is_job(value: &Json) -> bool {
@@ -153,8 +153,8 @@ impl WorkflowHost {
     }
 
     fn agent(&mut self, args: &[Val], cx: &mut Cx<'_>) -> Result<Val, ScriptError> {
-        let opts = arg(args, 2);
-        let job = job_of(&arg(args, 0), &arg(args, 1), &opts).map_err(|e| cx.error(e))?;
+        let opts = arg(args, 2, cx)?;
+        let job = job_of(&arg(args, 0, cx)?, &arg(args, 1, cx)?, &opts).map_err(|e| cx.error(e))?;
         let handle = self.launch(&job).map_err(|e| cx.error(e))?;
         let result = self.wait(handle);
         if result["ok"] != true && opts["allowFailure"] != true {
@@ -177,9 +177,10 @@ impl WorkflowHost {
         let mut running = Vec::new();
         for (i, item) in items.iter().enumerate() {
             let value = if item.is_callable() {
-                cx.call_with_host(self, item, Vec::new())?.to_json()
+                let out = cx.call_with_host(self, item, Vec::new())?;
+                cx.to_json(&out)?
             } else {
-                item.to_json()
+                cx.to_json(item)?
             };
             if is_job(&value) {
                 running.push((i, self.launch(&value).map_err(|e| cx.error(e))?));
@@ -198,11 +199,7 @@ impl WorkflowHost {
     /// Each item goes through the stages on its own: an item's next stage starts as soon as its
     /// own job ends, without waiting for the other items.
     fn pipeline(&mut self, args: &[Val], cx: &mut Cx<'_>) -> Result<Val, ScriptError> {
-        let Some(items) = args
-            .first()
-            .map(|v| v.to_json())
-            .and_then(|v| v.as_array().cloned())
-        else {
+        let Some(Json::Array(items)) = args.first().map(|v| cx.to_json(v)).transpose()? else {
             return Err(cx.error("pipeline takes an array of items, then stage functions"));
         };
         let stages: Vec<Val> = args[1..]
@@ -232,7 +229,7 @@ impl WorkflowHost {
                         &stage_fn,
                         vec![Val::from_json(&value[i]), Val::from_json(&items[i]), index],
                     )?;
-                    let out = out.to_json();
+                    let out = cx.to_json(&out)?;
                     if is_job(&out) {
                         let handle = self.launch(&out).map_err(|e| cx.error(e))?;
                         let tx = tx.clone();
@@ -269,11 +266,11 @@ impl WorkflowHost {
     }
 
     fn sh(&self, args: &[Val], cx: &mut Cx<'_>) -> Result<Json, ScriptError> {
-        let command = arg(args, 0);
+        let command = arg(args, 0, cx)?;
         let command = command
             .as_str()
             .ok_or_else(|| cx.error("sh takes a command string"))?;
-        let opts = arg(args, 1);
+        let opts = arg(args, 1, cx)?;
         let cwd = match opts["cwd"].as_str() {
             Some(rel) => spawn::child_cwd(&self.cwd, rel).map_err(|e| cx.error(e))?,
             None => self.cwd.clone(),
@@ -291,7 +288,7 @@ impl WorkflowHost {
         if self.depth >= MAX_NESTING {
             return Err(cx.error(format!("workflows nest at most {MAX_NESTING} deep")));
         }
-        let name = arg(args, 0);
+        let name = arg(args, 0, cx)?;
         let name = name
             .as_str()
             .ok_or_else(|| cx.error("workflow takes a workflow name"))?;
@@ -310,8 +307,9 @@ impl WorkflowHost {
             name: self.name.clone(),
         };
         self.log(&format!("→ workflow {name}"));
-        let result = crate::workflow::execute_nested(&mut inner, &source.code, arg(args, 1), cx)
-            .map_err(|e| cx.error(format!("workflow {name}: {e}")))?;
+        let result =
+            crate::workflow::execute_nested(&mut inner, &source.code, arg(args, 1, cx)?, cx)
+                .map_err(|e| cx.error(format!("workflow {name}: {e}")))?;
         Ok(Val::from_json(&result))
     }
 
@@ -333,9 +331,13 @@ impl ScriptHost for WorkflowHost {
         }
         match name {
             "agent" => self.agent(&args, cx),
-            "job" => job_of(&arg(&args, 0), &arg(&args, 1), &arg(&args, 2))
-                .map(|job| Val::from_json(&job))
-                .map_err(|e| cx.error(e)),
+            "job" => job_of(
+                &arg(&args, 0, cx)?,
+                &arg(&args, 1, cx)?,
+                &arg(&args, 2, cx)?,
+            )
+            .map(|job| Val::from_json(&job))
+            .map_err(|e| cx.error(e)),
             "parallel" => self.parallel(&args, cx),
             "pipeline" => self.pipeline(&args, cx),
             "sh" => self.sh(&args, cx).map(|v| Val::from_json(&v)),
@@ -355,7 +357,8 @@ impl ScriptHost for WorkflowHost {
                 Ok(Val::from_json(&result))
             }
             "validate" => {
-                let errors = pi_ext_script::schema::validate(&arg(&args, 1), &arg(&args, 0));
+                let errors =
+                    pi_ext_script::schema::validate(&arg(&args, 1, cx)?, &arg(&args, 0, cx)?);
                 Ok(Val::from_json(&json!(errors)))
             }
             "workflow" => self.nested(&args, cx),
@@ -407,6 +410,34 @@ mod tests {
         assert_eq!(task.model.as_deref(), Some("sonnet"));
         assert_eq!(task.verify, Some(json!("cargo test")));
         assert!(job_of(&json!("x"), &json!(""), &json!(null)).is_err());
+    }
+
+    /// `first(x)` returns its first argument as the workflow host reads it.
+    struct FirstArg;
+
+    impl ScriptHost for FirstArg {
+        fn call(&mut self, _: &str, args: Vec<Val>, cx: &mut Cx<'_>) -> Result<Val, ScriptError> {
+            arg(&args, 0, cx).map(|v| Val::from_json(&v))
+        }
+    }
+
+    fn run_first(src: &str) -> Result<Json, ScriptError> {
+        let options = pi_ext_script::RunOptions {
+            host_functions: vec!["first"],
+            ..Default::default()
+        };
+        pi_ext_script::run(&pi_ext_script::compile(src)?, &mut FirstArg, options)
+    }
+
+    #[test]
+    fn arguments_past_the_json_limit_are_errors() {
+        assert_eq!(
+            run_first("return first([1, 'a'])").unwrap(),
+            json!([1, "a"])
+        );
+        let src = "let s = 'x'.repeat(4 * 1024 * 1024); return first([s, s, s, s, s])";
+        let err = run_first(src).unwrap_err();
+        assert_eq!(err.message, "value is too large", "{err}");
     }
 
     #[test]

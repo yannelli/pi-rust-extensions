@@ -42,6 +42,13 @@ impl Default for Limits {
     }
 }
 
+impl Limits {
+    /// Memory that a result or host call value may take as JSON.
+    pub(crate) fn max_json_bytes(&self) -> usize {
+        self.max_string_bytes.saturating_mul(4)
+    }
+}
+
 /// A parsed script, reusable across runs.
 pub struct Program {
     body: Rc<ast::FnDef>,
@@ -100,7 +107,7 @@ pub(crate) fn run_on(
     let result = machine.run_program(host, &program.body);
     match result {
         Ok(v) => v
-            .to_json_within(machine.limits.max_string_bytes.saturating_mul(4))
+            .to_json_within(machine.limits.max_json_bytes())
             .map_err(|message| {
                 ScriptError::new(
                     ErrorKind::Runtime,

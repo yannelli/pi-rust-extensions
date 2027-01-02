@@ -58,6 +58,10 @@ impl Host for Workflow {
                 let _ = cx.call_with_host(self, &f, Vec::new());
                 Ok(Val::string("swallowed"))
             }
+            "jsonLength" => {
+                let value = cx.to_json(args.first().unwrap_or(&Val::Undefined))?;
+                Ok(Val::from_json(&json!(value.to_string().len())))
+            }
             "log" => {
                 self.logs
                     .push(Json::Array(args.iter().map(Val::to_json).collect()));
@@ -68,12 +72,13 @@ impl Host for Workflow {
     }
 }
 
-const HOST_FNS: [&str; 6] = [
+const HOST_FNS: [&str; 7] = [
     "agent",
     "parallel",
     "pipeline",
     "callWithoutHost",
     "swallow",
+    "jsonLength",
     "log",
 ];
 
@@ -134,6 +139,24 @@ fn pipeline_calls_stage_closures_back() {
         run_host(src, &mut host).unwrap(),
         json!({"out": ["REPLY TO: DRAFT X!", "REPLY TO: DRAFT Y!"], "seen": ["x", "y"]})
     );
+}
+
+#[test]
+fn host_arguments_past_the_json_limit_fail() {
+    let small = Limits {
+        max_string_bytes: 64 * 1024,
+        ..Limits::default()
+    };
+    let s = "let s = 'x'.repeat(64 * 1024);";
+    let fits = format!("{s} return jsonLength([s, s, s])");
+    assert_eq!(
+        run_with(&fits, &mut Workflow::default(), small.clone()).unwrap(),
+        json!(3 * (64 * 1024 + 3) + 1)
+    );
+    let big = format!("{s} return jsonLength([s, s, s, s, s])");
+    let err = run_with(&big, &mut Workflow::default(), small).unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Runtime, "{err}");
+    assert_eq!(err.message, "value is too large");
 }
 
 #[test]
