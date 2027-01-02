@@ -1,6 +1,6 @@
 //! Binding of values to identifiers and destructuring patterns.
 
-use super::ops::{describe, property_key};
+use super::ops::describe;
 use super::props::own_keys;
 use super::{Machine, R, Scope};
 use crate::Host;
@@ -81,7 +81,7 @@ impl Machine {
                 let mut used: Vec<Rc<str>> = Vec::new();
                 for (key, target, default) in props {
                     let k = self.prop_key(h, env, key)?;
-                    let name = property_key(&k);
+                    let name = self.key(&k, pos)?;
                     let mut v = self.get_named(&value, &name, pos)?;
                     used.push(name);
                     if let (Val::Undefined, Some(d)) = (&v, default) {

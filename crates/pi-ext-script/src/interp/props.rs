@@ -1,6 +1,6 @@
 //! Property reads, writes, `in`, `delete`, and key enumeration.
 
-use super::ops::{describe, key_index, num_index, property_key, to_number};
+use super::ops::{describe, key_index, num_index, to_number};
 use super::{Machine, R};
 use crate::builtins;
 use crate::error::Pos;
@@ -55,7 +55,7 @@ impl Machine {
                 _ => {}
             }
         }
-        let key = property_key(key);
+        let key = self.key(key, pos)?;
         self.get_named(obj, &key, pos)
     }
 
@@ -130,7 +130,7 @@ impl Machine {
         {
             return self.set_index(a, i, value, pos);
         }
-        let key = property_key(key);
+        let key = self.key(key, pos)?;
         match obj {
             Val::Arr(a) => {
                 if key.as_ref() == "length" {
@@ -207,7 +207,7 @@ impl Machine {
     }
 
     pub(crate) fn has_property(&mut self, obj: &Val, key: &Val, pos: Pos) -> R<bool> {
-        let k = property_key(key);
+        let k = self.key(key, pos)?;
         Ok(match obj {
             Val::Obj(o) => {
                 o.props.borrow().contains(&k)
@@ -236,7 +236,7 @@ impl Machine {
     }
 
     pub(crate) fn delete_prop(&mut self, obj: &Val, key: &Val, pos: Pos) -> R<bool> {
-        let k = property_key(key);
+        let k = self.key(key, pos)?;
         match obj {
             Val::Obj(o) => {
                 let removed = o.props.borrow_mut().remove(&k);

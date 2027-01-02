@@ -60,10 +60,10 @@ fn values_that_write_nothing_still_count() {
         max_string_bytes: 64 * 1024,
         ..Limits::default()
     };
-    for expr in ["a + ''", "JSON.stringify(a)", "a < 'x'", "-a", "a == 'x'"] {
+    let setup = format!("{EMPTY_DOUBLED} let o = {{}};");
+    for expr in ["a + ''", "JSON.stringify(a)", "a < 'x'", "o[a]", "a == 'x'"] {
         let started = Instant::now();
-        let err =
-            eval_with(&format!("{EMPTY_DOUBLED} return {expr}"), small.clone()).expect_err(expr);
+        let err = eval_with(&format!("{setup} return {expr}"), small.clone()).expect_err(expr);
         assert!(
             started.elapsed() < FAST,
             "{expr} took {:?}",
@@ -224,4 +224,64 @@ fn input_strings_past_the_limit_still_parse_and_sort() {
     let src = "let s = JSON.parse(input); return [s, 'a'].sort()[1].length";
     let result = run(&compile(src).unwrap(), &mut common::NoHost, options);
     assert_eq!(result.unwrap(), json!(2000));
+}
+
+#[test]
+fn conversions_fail_past_the_string_limit_instead_of_cutting() {
+    let setup = format!("{DOUBLED} let o = {{}}; let x = 'x';");
+    for expr in [
+        "o[a] = 1",
+        "o[a]",
+        "a in o",
+        "delete o[a]",
+        "o.hasOwnProperty(a)",
+        "({ [a]: 1 })",
+        "(({ [a]: v }) => v)(o)",
+        "Object.fromEntries([[a, 1]])",
+        "Error(a)",
+        "parseInt(a)",
+        "parseFloat(a)",
+        "x.concat(a)",
+        "x.indexOf(a)",
+        "x.includes(a)",
+        "x.split(a)",
+        "x.replace(a, '')",
+        "x.replace('x', a)",
+        "/x/.test(a)",
+    ] {
+        let err = fails_fast(&format!("{setup} return {expr}"));
+        assert_eq!(err.kind, ErrorKind::Limit, "{expr}: {err}");
+        assert_eq!(err.message, "string too long", "{expr}");
+    }
+}
+
+#[test]
+fn array_keys_cost_steps() {
+    let limits = Limits {
+        max_steps: 50_000,
+        ..Limits::default()
+    };
+    let src = r#"let s = "x".repeat(1024 * 1024); let o = {};
+        for (let i = 0; i < 100; i++) o[[i, [s]]] = 1;
+        return 1"#;
+    let err = eval_with(src, limits).expect_err("100 keys of 1 MB pass 50k steps");
+    assert_eq!(err.kind, ErrorKind::Limit, "{err}");
+    assert_eq!(err.message, "step limit exceeded");
+}
+
+#[test]
+fn arrays_become_numbers_without_writing_text() {
+    let src = format!(
+        "{EMPTY_DOUBLED} let n = 0; for (let i = 0; i < 10; i++) n += Math.max(a) + Number(a);
+         return [Number.isNaN(n), Number.isNaN(-a), isNaN(a), 'x'.repeat([[2]])]"
+    );
+    let started = Instant::now();
+    assert_eq!(ok(&src), json!([true, true, true, "xx"]));
+    assert!(started.elapsed() < FAST, "took {:?}", started.elapsed());
+    assert_eq!(
+        ok(r#"let c = []; c.push(c); let e = Error(); e.name = " 7 ";
+            return [+[[" 12 "]], +[[]], +[null], +[1, 2], 1 / +[-0] > 0, +[true], +c, +e, +[e],
+                +[{}], Number([Error("m")]), [[5]] * 2]"#),
+        json!([12, 0, 0, null, true, null, 0, 7, 7, null, null, 10])
+    );
 }
